@@ -57,3 +57,16 @@ Running log of what was tried, what worked and what failed. Newest entries at th
   error inflated x1.2 plus 0.006 mas in quadrature (conservative; El-Badry+2021 found EDR3 errors low by
   up to ~30% for bright stars; no DR4 figure found in the documentation pages I could reach).
   Distance posterior with an EDSD prior (L = 1.35 kpc), checked against Monte Carlo (agrees to < 0.1%).
+
+## 2026-12-12 — Step 2: DR4 selection result
+- Sweep: 768 level-3 tiles, all succeeded first time (2-8 s each, 41 min total, 2 at a time); 854,659 rows.
+- `src/arrival.py`: arrival quantiles for every row. 1-sigma window [t16, t84] inside the DR4 span
+  (2014-07-25 .. 2020-01-20): 62,772 stars; with RUWE < 1.4 and unreliable_g_photometry = false: 59,147
+  (data/sample_main.csv; first 100 rows = random pilot). Median distance 443 pc, 5-95%: 95-1440 pc; theta
+  5-20 deg for 88%; 3,431 within 100 pc (Davenport's ~730/yr x 5.5 yr ~ 4,000 in GCNS, before the 1-sigma cut).
+  Windows: median 331 d (5-95%: 36-1314 d); 74% narrower than a third of the DR4 span.
+  DR4 phot_variable_flag: VARIABLE 15,244, POSSIBLE 3,352, NON_VARIABLE 43,637.
+- No star within 3.2 deg of SN 1987A qualifies: there the needed distance (> ~20 kpc) has no parallax at S/N > 11.
+- 2027-2035 list (`src/radio_list.py`): 179,657 stars with median arrival 2027.0-2035.99 and RUWE < 1.4,
+  22,706 of them with sigma <= 0.25 yr. Nearest are stars opposite the LMC at 6-10 pc (e.g. beta CVn at 8.5 pc,
+  2033 Aug 20 +- 6 d).
