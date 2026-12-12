@@ -105,3 +105,21 @@ Running log of what was tried, what worked and what failed. Newest entries at th
      split-half cross-validated false-alarm counts and tune-set recovery.
 - Timing on DR3 (46-52 transits): null with K = 200 ~0.6 CPU-s per star; injections ~0.9 CPU-s each. DR4 has
   ~2x the transits; expect ~1-2 CPU-s per star, i.e. ~4-8 h for 59k stars on 4 cores, to be confirmed on the pilot.
+- Second rehearsal round (same DR3 data, still debugging only):
+  6. The red-noise scale is estimated from the same light curve, so a large step or long dip inflates it and is
+     then not detected (a 29% step on a star with 8% noise scored z = 1.4). Both versions of each statistic are
+     now computed: '_w' (white-noise units; red noise handled only by the star's own wrong-date windows) and '_r'
+     (red-noise-aware denominator). Which one each signal kind uses, and with which calibration method, is chosen
+     on the DR4 tune injections by a rule fixed now (src/evaluate.py: highest tune recovery among options with
+     cross-validated false alarms <= 2 x nominal).
+  7. Gaia visits this field as pairs of transits (0.07 d apart) roughly every 30 d, so a 60 d baseline rarely had
+     5 points per side; minimum lowered to 4.
+  8. A change that starts inside a window first shows at the next observation, which may fall after the window;
+     the window statistic now also takes the first onset after the window (same rule for real and wrong windows).
+  9. 'pooled' calibration (raw statistic, stratified thresholds) gave 2-4 cross-validated false alarms per family
+     against 0.25 nominal: the null tail is dominated by a few stars, so a pooled threshold does not transfer to
+     other stars. Per-star methods (locscale, hybrid, ratio) were within 0.1-1.0 on this small sample.
+- Star-level vetting pull for all 59,147 stars over TAP (`src/vet_bulk.py`: all_source_flags, spurious_signal,
+  gaia_source IPD columns, vari_classifier_result; vari_summary times out even for one source_id, so not used).
+- Per-transit scan angle (`src/scanangle.py`) from gaiadr4.commanded_scan_law (17.3M rows at ~10 s cadence, so
+  fetched only around a candidate's transit times); tested on a DR3 light curve: nearest FoV centre 0.15-0.6 deg.

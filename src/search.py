@@ -22,12 +22,13 @@ from astropy.timeseries import LombScargle
 STEP_BASELINES = (60.0, 180.0, 365.0)               # days on each side (local only: no global baseline)
 BOX_DURATIONS = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0, 300.0)   # days
 CLIP = 5.0                                           # residual clip for means (single-transit outliers)
-MIN_STEP_N = 5
+MIN_STEP_N = 4
 P_SEG = 730.0                                        # days on each side of a periodicity split (at most)
 P_SPLIT_STEP = 20.0                                  # days between periodicity split times
 P_FMIN, P_FMAX = 1.0 / 200.0, 3.0                    # cycles/day
 P_MIN_N = 15
-FAMILIES = ("step", "flare", "dip", "period")
+FAMILIES = ("step_w", "step_r", "flare_w", "flare_r", "dip_w", "dip_r", "period_w", "period_r")
+KINDS = ("step", "flare", "dip", "period")          # injected signal kinds; each has a _w and _r family
 
 
 # ------------------------------------------------------------------------------------------------
@@ -105,12 +106,14 @@ def red_noise(t, r, lags):
 
 def step_series(t, r, ex2=None):
     """Step statistic at each onset t_i over local baselines L on each side:
-        z = (median after - median before) / sqrt((pi/2)(1/n_a + 1/n_b) + 2 ex2(L))
-    with ex2(L) the red-noise excess variance at lag L (red_noise); medians, so single-transit outliers neither
-    fake nor cap a step."""
+        white: z = (median after - median before) / sqrt((pi/2)(1/n_a + 1/n_b))
+        red  : the same with 2 ex2(L) added to the variance, ex2(L) the red-noise excess at lag L (red_noise)
+    Medians, so single-transit outliers neither fake nor cap a step. Returns (|z_white|, z_white signed,
+    |z_red|) maximised over baselines."""
     n = len(t)
     best = np.zeros(n)
     signed = np.zeros(n)
+    best_r = np.zeros(n)
     for L in STEP_BASELINES:
         x2 = 0.0 if ex2 is None else ex2[L]
         j0 = np.searchsorted(t, t - L, "left")
@@ -119,51 +122,57 @@ def step_series(t, r, ex2=None):
             nb, na = i - j0[i], j1[i] - i
             if nb < MIN_STEP_N or na < MIN_STEP_N:
                 continue
-            z = (np.median(r[i:j1[i]]) - np.median(r[j0[i]:i])) / np.sqrt(
-                MED_EFF2 * (1.0 / na + 1.0 / nb) + 2.0 * x2)
+            d = np.median(r[i:j1[i]]) - np.median(r[j0[i]:i])
+            v = MED_EFF2 * (1.0 / na + 1.0 / nb)
+            z = d / np.sqrt(v)
             if abs(z) > best[i]:
                 best[i] = abs(z)
                 signed[i] = z
-    return best, signed
+            zr = abs(d) / np.sqrt(v + 2.0 * x2)
+            if zr > best_r[i]:
+                best_r[i] = zr
+    return best, signed, best_r
 
 
 def box_series(t, r, slow2=0.0):
     """Flare and dip series: best box z for boxes starting at each observation, relative to the star's median.
 
-    n = 2..4 points: min(r) / sqrt(1/n + slow2) (flare) or min(-r) / ... (dip): every point must deviate.
-    n >= 5: median(r) / sqrt((pi/2)/n + slow2) (robust, does not saturate).
-    slow2 is the star's slow-variability variance (red_noise). Single-point boxes are not used (a lone transit
-    cannot be told from an artefact).
+    n = 2..4 points: min(r) / sqrt(1/n + v) (flare) or min(-r) / ... (dip): every point must deviate.
+    n >= 5: median(r) / sqrt((pi/2)/n + v) (robust, does not saturate).
+    white: v = 0; red: v = slow2, the star's slow-variability variance (red_noise). Single-point boxes are not used
+    (a lone transit cannot be told from an artefact). Returns dict of series.
     """
     n = len(t)
     idx = np.arange(n)
-    flare = np.zeros(n)
-    dip = np.zeros(n)
-    flare_tau = np.zeros(n)
-    dip_tau = np.zeros(n)
+    out = {k: np.zeros(n) for k in ("flare_w", "dip_w", "flare_r", "dip_r", "flare_tau", "dip_tau")}
     pad = np.concatenate([r, np.full(4, np.nan)])
     sh = np.vstack([pad[k:k + n] for k in range(4)])          # sh[k, i] = r[i+k]
     for tau in BOX_DURATIONS:
         j1 = np.searchsorted(t, t + tau, "left")
         m = j1 - idx
-        zf = np.zeros(n)
-        zd = np.zeros(n)
+        num = np.zeros(n)      # signed "flare" numerator (dip uses the min of -r for small n)
+        numd = np.zeros(n)
+        var = np.full(n, np.inf)
         for k in (2, 3, 4):
             sel = m == k
             if sel.any():
                 block = sh[:k, sel]
-                den = np.sqrt(1.0 / k + slow2)
-                zf[sel] = np.nanmin(block, axis=0) / den
-                zd[sel] = np.nanmin(-block, axis=0) / den
+                num[sel] = np.nanmin(block, axis=0)
+                numd[sel] = np.nanmin(-block, axis=0)
+                var[sel] = 1.0 / k
         for i in np.nonzero(m >= 5)[0]:
-            v = np.median(r[i:j1[i]]) / np.sqrt(MED_EFF2 / m[i] + slow2)
-            zf[i] = v
-            zd[i] = -v
-        u = zf > flare
-        flare = np.where(u, zf, flare); flare_tau = np.where(u, tau, flare_tau)
-        u = zd > dip
-        dip = np.where(u, zd, dip); dip_tau = np.where(u, tau, dip_tau)
-    return flare, dip, flare_tau, dip_tau
+            v = np.median(r[i:j1[i]])
+            num[i] = v
+            numd[i] = -v
+            var[i] = MED_EFF2 / m[i]
+        for kind, nm in (("flare", num), ("dip", numd)):
+            zw = nm / np.sqrt(var)
+            zr = nm / np.sqrt(var + slow2)
+            u = zw > out[kind + "_w"]
+            out[kind + "_w"] = np.where(u, zw, out[kind + "_w"])
+            out[kind + "_tau"] = np.where(u, tau, out[kind + "_tau"])
+            out[kind + "_r"] = np.maximum(out[kind + "_r"], zr)
+    return out
 
 
 def freq_grid(span):
@@ -202,52 +211,55 @@ def period_series(t, r, splits=None):
 def onset_series(t, r, with_period=True):
     slow2, ex2 = red_noise(t, r, STEP_BASELINES)
     o = {"t": t, "slow2": slow2}
-    o["step"], o["step_signed"] = step_series(t, r, ex2)
-    o["flare"], o["dip"], o["flare_tau"], o["dip_tau"] = box_series(t, r, slow2)
+    o["step_w"], o["step_signed"], o["step_r"] = step_series(t, r, ex2)
+    o.update(box_series(t, r, slow2))
     if with_period:
-        # periodicity in units of the star's total (white + slow) scale
-        o["p_t"], o["period"], o["p_f"] = period_series(t, r / np.sqrt(1.0 + slow2))
+        o["p_t"], o["period_w"], o["p_f"] = period_series(t, r)
+        o["period_r"] = o["period_w"] / (1.0 + slow2)     # the same in units of the star's total scale
     return o
 
 
 def window_stats(o, lo, hi):
-    """Maximum of each family's onset series over onsets inside [lo, hi].
+    """Maximum of each family's onset series over onsets inside [lo, hi] (plus the first observation after hi).
 
-    If no observation (or split) falls in the window, the nearest one to the window centre is used.
+    Periodicity splits are taken inside [lo, hi]; if none falls there, the nearest one to the window centre.
     """
     out = {}
     t = o["t"]
-    sel = (t >= lo) & (t <= hi)
+    # onsets considered: observations inside [lo, hi] plus the first observation after hi, because a change that
+    # starts inside the window first shows at the next observation, which may fall after the window
+    j = np.searchsorted(t, hi, "right")
+    hi_ext = t[j] if j < len(t) else hi
+    sel = (t >= lo) & (t <= hi_ext)
     if not sel.any():
         sel = np.zeros(len(t), bool)
         sel[np.argmin(np.abs(t - 0.5 * (lo + hi)))] = True
-    for k in ("step", "flare", "dip"):
+    ts = t[sel]
+    for k in ("step_w", "step_r", "flare_w", "flare_r", "dip_w", "dip_r"):
         v = o[k][sel]
         j = int(np.argmax(v))
         out[k] = float(v[j])
-        out[k + "_t0"] = float(t[sel][j])
-    out["step_sign"] = float(np.sign(o["step_signed"][sel][int(np.argmax(o["step"][sel]))]))
-    out["flare_tau"] = float(o["flare_tau"][sel][int(np.argmax(o["flare"][sel]))])
-    out["dip_tau"] = float(o["dip_tau"][sel][int(np.argmax(o["dip"][sel]))])
+        out[k + "_t0"] = float(ts[j])
+    out["step_sign"] = float(np.sign(o["step_signed"][sel][int(np.argmax(o["step_w"][sel]))]))
+    out["flare_tau"] = float(o["flare_tau"][sel][int(np.argmax(o["flare_w"][sel]))])
+    out["dip_tau"] = float(o["dip_tau"][sel][int(np.argmax(o["dip_w"][sel]))])
     out["n_in_window"] = int(((t >= lo) & (t <= hi)).sum())
-    if "period" in o:
-        pt = o["p_t"]
-        ps = (pt >= lo) & (pt <= hi)
-        if not ps.any() and len(pt):
-            ps = np.zeros(len(pt), bool)
-            ps[np.argmin(np.abs(pt - 0.5 * (lo + hi)))] = True
-        if ps.any():
-            v = o["period"][ps]
-            j = int(np.argmax(v))
-            out["period"] = float(v[j]); out["period_t0"] = float(pt[ps][j]); out["period_f"] = float(o["p_f"][ps][j])
+    pt = o["p_t"]
+    ps = (pt >= lo) & (pt <= hi)
+    if not ps.any() and len(pt):
+        ps = np.zeros(len(pt), bool)
+        ps[np.argmin(np.abs(pt - 0.5 * (lo + hi)))] = True
+    for k in ("period_w", "period_r"):
+        if len(pt):
+            j = int(np.argmax(o[k][ps]))
+            out[k] = float(o[k][ps][j])
+            out[k + "_t0"] = float(pt[ps][j])
         else:
-            out["period"] = 0.0; out["period_t0"] = np.nan; out["period_f"] = np.nan
+            out[k] = 0.0
+            out[k + "_t0"] = np.nan
+    out["period_freq"] = float(o["p_f"][ps][int(np.argmax(o["period_w"][ps]))]) if len(pt) else np.nan
     return out
 
-
-# ------------------------------------------------------------------------------------------------
-# wrong-date windows
-# ------------------------------------------------------------------------------------------------
 
 def allowed_starts(t, w, exclude=(), min_edge_pts=5):
     """Intervals of window start times s such that [s, s+w] lies inside the light curve with at least

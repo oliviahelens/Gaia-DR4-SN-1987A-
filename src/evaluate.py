@@ -1,12 +1,14 @@
-"""Compare calibration methods on the wrong-date null and the TUNE injections only.
+"""Choose the calibration on the wrong-date null and the TUNE injections only.
 
-  python3 src/evaluate.py null.npz injections_tune.csv [n_search]
+  python3 src/evaluate.py null.npz injections_tune.csv [n_search] [out.json]
 
-For each method: thresholds fit on the null for n_search stars; then
-  * cross-validated false alarms: thresholds fit on a random half of the stars, applied to one random wrong window
-    per star in the other half, scaled to n_search (should be ~ EXPECTED_FA per family);
-  * tune-injection recovery: fraction of injections of each kind whose own family's excess is > 0, and whose
-    excess in ANY family is > 0.
+For every calibration method (calibrate.METHODS) and every family (search.FAMILIES: a white-noise '_w' and a
+red-noise-aware '_r' version of each signal kind):
+  * FA_cv : cross-validated false alarms, thresholds fit on a random half of the stars, applied to one random
+            wrong window per star in the other half, scaled to n_search (nominal: EXPECTED_FA = 0.25);
+  * rec   : fraction of tune injections of that kind whose excess in that family is > 0.
+Pre-declared rule: for each kind, keep the (method, family) with the highest tune recovery among those with
+FA_cv <= 2 x nominal; ties go to the simpler method (order of calibrate.METHODS) and to '_w'.
 """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
@@ -31,14 +33,41 @@ def cv_false_alarms(null, n_win, method, n_search, rng, reps=20):
     return fa / reps
 
 
-def recovery(inj, cal):
+def excess_table(inj, cal):
     inj = inj[inj.status == "ok"].copy()
     for k, f in enumerate(FAM):
         inj["exc_" + f] = C.score(inj[f + "_S"].values, inj[f + "_m"].values, inj[f + "_s"].values,
                                    inj["n_in_window"].values, cal, k)[0]
-    inj["exc_own"] = [r["exc_" + r["kind"]] for _, r in inj.iterrows()]
-    inj["exc_any"] = inj[["exc_" + f for f in FAM]].max(axis=1)
     return inj
+
+
+def compare(null, n_win, inj, n_search, seed=7):
+    rng = np.random.default_rng(seed)
+    rows = []
+    for meth in C.METHODS:
+        cal = C.fit(null, n_win, n_search, meth)
+        r = excess_table(inj, cal)
+        fa = cv_false_alarms(null, n_win, meth, n_search, rng)
+        for k, f in enumerate(FAM):
+            kind = f.rsplit("_", 1)[0]
+            rr = r[r.kind == kind]
+            rows.append(dict(method=meth, family=f, kind=kind, FA_cv=float(fa[k]),
+                             rec=float((rr["exc_" + f] > 0).mean()), n_tune=len(rr)))
+    return pd.DataFrame(rows)
+
+
+def choose(tab, expected_fa=0.25):
+    out = {}
+    for kind, g in tab.groupby("kind", sort=False):
+        g = g[g.FA_cv <= 2 * expected_fa].copy()
+        if not len(g):
+            out[kind] = None
+            continue
+        g["mrank"] = [C.METHODS.index(m) for m in g.method]
+        g["vrank"] = [0 if f.endswith("_w") else 1 for f in g.family]
+        b = g.sort_values(["rec", "mrank", "vrank"], ascending=[False, True, True]).iloc[0]
+        out[kind] = dict(method=b.method, family=b.family, rec_tune=b.rec, FA_cv=b.FA_cv)
+    return out
 
 
 if __name__ == "__main__":
@@ -47,20 +76,10 @@ if __name__ == "__main__":
     inj = pd.read_csv(sys.argv[2])
     assert set(inj["set"]) == {"tune"}, "evaluate.py is for tune injections only"
     n_search = int(sys.argv[3]) if len(sys.argv) > 3 else null.shape[0]
-    rng = np.random.default_rng(7)
-    rows = []
-    for meth in C.METHODS:
-        cal = C.fit(null, n_win, n_search, meth)
-        r = recovery(inj, cal)
-        fa = cv_false_alarms(null, n_win, meth, n_search, rng)
-        row = dict(method=meth)
-        for k, f in enumerate(FAM):
-            row["FA_" + f] = round(float(fa[k]), 2)
-        for kind in FAM:
-            rr = r[r.kind == kind]
-            row["rec_own_" + kind] = round(float((rr.exc_own > 0).mean()), 3)
-            row["rec_any_" + kind] = round(float((rr.exc_any > 0).mean()), 3)
-        rows.append(row)
-    out = pd.DataFrame(rows)
+    tab = compare(null, n_win, inj, n_search)
     pd.set_option("display.width", 250)
-    print(out.to_string(index=False))
+    print(tab.pivot(index="family", columns="method", values=["FA_cv", "rec"]).round(2).to_string())
+    ch = choose(tab)
+    print(json.dumps(ch, indent=1))
+    if len(sys.argv) > 4:
+        json.dump(dict(choice=ch, table=tab.to_dict("records"), n_search=n_search), open(sys.argv[4], "w"), indent=1)
