@@ -1,0 +1,59 @@
+# NOTES — SN 1987A SETI Ellipsoid search with Gaia DR4
+
+Running log of what was tried, what worked and what failed. Newest entries at the bottom of each section.
+
+## 2026-12-12 — Prior-work check
+- Web search (Dec 2026) for SETI Ellipsoid / SN 1987A with Gaia DR4: nothing. Only Davenport+2022 (GCNS/EDR3 + alerts),
+  Nilipour+2023 (DR3 variables, split light curve at crossing time), Cabrales+2024 (TESS CVZ, 32 stars).
+- CharlesCNorton/seti-tools LEDGER.md / RESULTS.md (fetched raw from GitHub, HEAD on 2026-12-12): ellipsoid searches
+  for T CrB and other novae, SN 1572/1604, SN 2023ixf, SN 1054/1006/Cas A, all with TESS 2-min or FFI light curves.
+  No SN 1987A ellipsoid search and nothing with Gaia DR4 epoch photometry. -> not done before; proceeding.
+- Useful notes from seti-tools: DR3 DataLink epoch photometry answers HTTP 500 with VALID_DATA=true when every
+  transit is flagged; sync TAP selections on gaia_source by anything but source_id hit the archive time cap.
+
+## 2026-12-12 — Access
+- Session network initially refused gea.esac.esa.int, arxiv.org, CDS. Created a personal environment allowing
+  gea.esac.esa.int, cdn.gea.esac.esa.int, tapvizier.cds.unistra.fr, simbad.cds.unistra.fr, arxiv.org.
+  www.cosmos.esa.int (DR4 known-issues page) is NOT allowed.
+- TAP (gaiadr4.*) works. DR4 schema: 120 tables incl. gaia_source, all_source_flags (has_epoch_photometry),
+  spurious_signal (per-source scan-angle model fits to G photometry), vari_*, lmc_smc_members, dr3_neighbourhood.
+- DataLink (data-server/data, RETRIEVAL_TYPE=EPOCH_PHOTOMETRY, RELEASE=Gaia DR4) returns HTTP 500
+  "Could not retrieve data from table dl_auxiliary_schema.join_tap_aux / Unable to create connection to database".
+  Same error for RELEASE=Gaia DR3 -> archive-side outage of the DataLink service, not a request problem.
+  Retrying periodically.
+- DR4 docs (gea.esac.esa.int/archive/documentation/GDR4): epoch_photometry = per-FoV-transit G (g_obs_time,
+  g_flux, g_flux_error, g_n_obs), BP, RP, transit_acq_flags, transit_proc_flags, phot_ccd_proc_flags[12].
+  Times are BJD(TCB) - 2455197.5. Flux errors are subject of a DR4 "known issue" (page not reachable) -> use
+  empirical robust scatter, not the reported errors, for significance.
+  tentative_parallax_bias: "to be subtracted from parallax" (Lindegren+2026 recipe); also a known issue.
+
+## 2026-12-12 — Step 1: geometry check against Davenport+2022
+- Geometry: delay = d1 + d2 - D (ly -> yr), d2 - D computed as (d1^2 - 2 d1 D cos)/(d2 + D) to avoid cancellation.
+  SN 1987A at RA 83.86675, Dec -69.26974; D = 51.4 +- 1.2 kpc (Panagia 1999, as in Davenport/Cabrales);
+  Earth epoch = neutrino burst 1987 Feb 23.316 UT.
+- GCNS (external.gaiaedr3_gcns_main_1, dist_50) at date 2022.422 (2022 June 3, the week the paper went to arXiv):
+  seen SN 192,489 (paper 192,489); not seen 138,823 (138,823); inside 25,816 (25,817); within 0.1 ly 134 (134).
+  Crossings since "mid-2014": 5,656 counting from 2014.65 (end of EPSL), 5,768 from 2014.50 (paper 5,658).
+  Rate: 732/yr (= inside / elapsed time; paper 734). Geometry reproduced. Result is insensitive to D (+-1.4 kpc
+  changes 'inside' by 1 star).
+- `src/reproduce_davenport.py`, output in data/davenport_repro.json.
+
+## 2026-12-12 — Step 2: DR4 selection, first attempt
+- Putting the exact delay formula in ADQL failed: "Cannot parse query" (expression too long/nested for the
+  archive's parser). Switched to cone/annulus + parallax-range TAP queries (bounds derived from
+  delay >= d1(1-cos theta)) and exact delays computed in Python (`src/select_candidates.py`).
+- Archive limits (2026-12-12, ten days after DR4 release): anonymous async jobs are ABORTED at 60 s execution;
+  sync queries return 408 at ~60 s. Cone (q3c) over the 2 deg LMC core: aborted. Full-table predicates on
+  parallax ranges: 37-50 s, then timeouts for slices as narrow as 30-31 mas (planner/load dependent).
+- DR4 gaia_source holds many spurious large-parallax solutions (e.g. 1.2M rows with parallax > 17.5 mas and
+  parallax_over_error > 8, versus ~60k real stars within 57 pc): faint sources with unreliable_astrometry = true
+  and astrometry_origin = gaia_source_environment. All selections require unreliable_astrometry = 'false'.
+- ADQL on this archive: CASE is refused ("Cannot parse"); an expression dividing by parallax fails with
+  "division by zero" because Greenplum segments evaluate it on all rows (rewrite as a multiplication).
+- What works: source_id-range scans (HEALPix level-3 tiles via source_id >> 35), ~1M rows/s, 2-8 s per tile.
+  Swept all 768 tiles, 2 at a time, keeping parallax_over_error > 8, reliable astrometry and
+  first-order delay d1 (1 - cos theta) in [10, 50] ly (both the DR4 window and 2027-2035).
+- Parallax: corrected parallax = parallax - tentative_parallax_bias (median of the sweep where null);
+  error inflated x1.2 plus 0.006 mas in quadrature (conservative; El-Badry+2021 found EDR3 errors low by
+  up to ~30% for bright stars; no DR4 figure found in the documentation pages I could reach).
+  Distance posterior with an EDSD prior (L = 1.35 kpc), checked against Monte Carlo (agrees to < 0.1%).

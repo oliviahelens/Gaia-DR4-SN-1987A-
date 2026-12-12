@@ -1,0 +1,83 @@
+"""Fetch Gaia DR4 epoch photometry through DataLink, gently: one request at a time, batches of BATCH ids,
+retries with backoff, resumable (skips ids already on disk). Each source's light curve is written to
+data/lc/<source_id[-3:]>/<source_id>.csv.gz.
+
+Usage: python3 src/fetch_lc.py ids.txt [max_ids]
+"""
+import sys, os, io, time, zipfile, gzip
+import requests
+import pandas as pd
+
+URL = "https://gea.esac.esa.int/data-server/data"
+UA = {"User-Agent": "sn1987a-ellipsoid-search/0.1 (python-requests)"}
+BATCH = 200
+OUT = "data/lc"
+
+
+def path_for(sid):
+    sid = str(sid)
+    return os.path.join(OUT, sid[-3:], sid + ".csv.gz")
+
+
+def fetch_batch(ids, fmt="csv"):
+    data = dict(RETRIEVAL_TYPE="EPOCH_PHOTOMETRY", ID=",".join(str(i) for i in ids), FORMAT=fmt,
+                RELEASE="Gaia DR4", DATA_STRUCTURE="INDIVIDUAL", VALID_DATA="false")
+    r = requests.post(URL, data=data, headers=UA, timeout=900)
+    if r.status_code != 200:
+        raise RuntimeError("DataLink %d: %s" % (r.status_code, r.text[:400].replace("\n", " ")))
+    return r.content
+
+
+def split_and_save(content):
+    """Unpack the DataLink zip (one file per source) and save each light curve."""
+    n = 0
+    zf = zipfile.ZipFile(io.BytesIO(content))
+    for name in zf.namelist():
+        raw = zf.read(name)
+        if name.endswith(".csv") or name.endswith(".ecsv"):
+            txt = raw.decode()
+            lines = [l for l in txt.splitlines() if not l.startswith("#")]
+            df = pd.read_csv(io.StringIO("\n".join(lines)))
+        else:
+            continue
+        if "source_id" not in df.columns or len(df) == 0:
+            continue
+        for sid, g in df.groupby("source_id"):
+            p = path_for(sid)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            g.to_csv(p, index=False, compression="gzip")
+            n += 1
+    return n
+
+
+def run(ids, log=print, pause=2.0):
+    todo = [i for i in ids if not os.path.exists(path_for(i))]
+    log("%d ids, %d to fetch" % (len(ids), len(todo)))
+    t0 = time.time()
+    got = 0
+    for k in range(0, len(todo), BATCH):
+        b = todo[k:k + BATCH]
+        for attempt in range(6):
+            try:
+                tb = time.time()
+                content = fetch_batch(b)
+                n = split_and_save(content)
+                got += n
+                log("batch %d: %d/%d light curves, %.1f MB, %.1f s (total %d, %.0f s)" % (
+                    k // BATCH, n, len(b), len(content) / 1e6, time.time() - tb, got, time.time() - t0))
+                break
+            except Exception as e:
+                wait = 30 * 2 ** attempt
+                log("batch %d attempt %d failed: %s; waiting %d s" % (k // BATCH, attempt, str(e)[:300], wait))
+                time.sleep(wait)
+        else:
+            log("batch %d given up" % (k // BATCH))
+        time.sleep(pause)
+    return got
+
+
+if __name__ == "__main__":
+    ids = [l.strip() for l in open(sys.argv[1]) if l.strip()]
+    if len(sys.argv) > 2:
+        ids = ids[:int(sys.argv[2])]
+    run(ids, log=lambda s: print(time.strftime("%H:%M:%S"), s, flush=True))
