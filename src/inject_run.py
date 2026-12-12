@@ -79,20 +79,20 @@ def run_one(args):
         o = S.onset_series(t, r)
         ws = S.window_stats(o, a, b)
         rng = np.random.default_rng(int(inj["seed"]))
-        W, room = S.wrong_windows(t, a, b, cfg["K"], rng, exclude=[(lo, hi)], min_edge_pts=cfg["min_edge_pts"])
+        W, room = S.wrong_windows(t, a, b, cfg["K"], rng, exclude=[(lo, hi)], min_edge_pts=cfg["min_edge_pts"],
+                                  buffer=cfg["buffer"])
         if not W:
             out["status"] = "no_room_null"; return out
         null = np.array([[S.window_stats(o, p, q)[kk] for kk in S.FAMILIES] for p, q in W])[None]
+        m, sr = C.star_params(null)
         out.update(status="ok", win_lo=a, win_hi=b, t0=t0, n=len(t), sigma_rel=float(S.robust_sigma(f)),
                    n_in_window=ws["n_in_window"],
                    n_affected=int(np.sum(np.abs(g - f) > 0.5 * abs(inj["amp"]))) if inj["kind"] != "period"
                    else int(np.sum((t >= t0) & (t < t0 + inj["dur"]))))
-        for meth in ("locscale", "ratio"):
-            loc, sc = C.norm_params(null, meth)
-            for j, kk in enumerate(S.FAMILIES):
-                out["%s_Z_%s" % (kk, meth)] = float((ws[kk] - loc[0, j]) / sc[0, j])
-        for kk in S.FAMILIES:
+        for j, kk in enumerate(S.FAMILIES):
             out[kk + "_S"] = ws[kk]
+            out[kk + "_m"] = float(m[0, j])
+            out[kk + "_s"] = float(sr[0, j])
     except Exception as ex:
         out["status"] = "error " + str(ex)[:120]
     return out
@@ -115,6 +115,7 @@ if __name__ == "__main__":
             if a == "--set": which = sys.argv[i + 1]
             if a == "--mode": cfg["mode"] = sys.argv[i + 1]
             if a == "--K": cfg["K"] = int(sys.argv[i + 1])
+            if a == "--buffer": cfg["buffer"] = float(sys.argv[i + 1])
         if which is None:
             sys.exit("--set tune|hidden required")
         if which == "hidden" and not os.path.exists("results/threshold.json"):

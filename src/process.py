@@ -16,7 +16,7 @@ from concurrent.futures import ProcessPoolExecutor
 import search as S
 import lc as LC
 
-CFG = dict(mode="hetero", K=200, min_edge_pts=5, seed=1987)
+CFG = dict(mode="hetero", K=200, min_edge_pts=5, seed=1987, buffer=180.0)
 
 
 def prepare(sid):
@@ -47,13 +47,16 @@ def null_one(row, cfg=CFG):
     r = S.residuals(f, e, cfg["mode"])
     o = S.onset_series(t, r)
     rng = np.random.default_rng(cfg["seed"] + sid % 100000)
-    W, room = S.wrong_windows(t, lo, hi, cfg["K"], rng, min_edge_pts=cfg["min_edge_pts"])
+    W, room = S.wrong_windows(t, lo, hi, cfg["K"], rng, min_edge_pts=cfg["min_edge_pts"],
+                              buffer=cfg["buffer"])
     out["room_days"] = room
     if not W:
         out["status"] = "no_room_for_wrong_dates"
         return out, None
-    vals = np.array([[S.window_stats(o, a, b)[k] for k in S.FAMILIES] for a, b in W])
+    ws = [S.window_stats(o, a, b) for a, b in W]
+    vals = np.array([[w[k] for k in S.FAMILIES] + [w["n_in_window"]] for w in ws])
     out["status"] = "ok"
+    out["n_win_med"] = float(np.median(vals[:, -1]))
     for j, k in enumerate(S.FAMILIES):
         v = vals[:, j]
         out[k + "_med"] = float(np.median(v))
@@ -98,6 +101,7 @@ if __name__ == "__main__":
     for i, a in enumerate(sys.argv):
         if a == "--mode": cfg["mode"] = sys.argv[i + 1]
         if a == "--K": cfg["K"] = int(sys.argv[i + 1])
+        if a == "--buffer": cfg["buffer"] = float(sys.argv[i + 1])
         if a == "--workers": cfg["workers"] = int(sys.argv[i + 1])
     rows = pd.read_csv(sample).to_dict("records")
     t0 = time.time()
@@ -112,8 +116,9 @@ if __name__ == "__main__":
                 if i % 500 == 0:
                     print("%d/%d %.0f s" % (i, len(rows), time.time() - t0), flush=True)
         pd.DataFrame(summ).to_csv(out.replace(".npz", "_summary.csv"), index=False)
+        A = np.stack(arrs) if arrs else np.zeros((0, cfg["K"], len(S.FAMILIES) + 1), np.float32)
         np.savez_compressed(out, source_id=np.array(sids, dtype=np.int64),
-                            null=np.stack(arrs) if arrs else np.zeros((0, cfg["K"], 4), np.float32),
+                            null=A[:, :, :len(S.FAMILIES)], n_win=A[:, :, -1].astype(np.int32),
                             families=np.array(S.FAMILIES), cfg=json.dumps(cfg))
     elif what == "unblind":
         if not os.path.exists("results/threshold.json"):

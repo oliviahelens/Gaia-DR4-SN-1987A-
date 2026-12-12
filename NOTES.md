@@ -77,3 +77,31 @@ Running log of what was tried, what worked and what failed. Newest entries at th
   shell elsewhere, so whole-region downloads would be hundreds of GB: over budget. The directory listing is served
   by gaia-dr4.eu-1.cdn77-storage.com (not allowed), so file names can't be discovered either. Not pursued.
 - DR4 epoch data run from OBMT revolution 1076 (2014 July) to 9103 (2020 January).
+
+## 2026-12-12 — DR3 dress rehearsal while DataLink is down (debugging only, nothing tuned or frozen)
+- Purpose: run the null/injection code end to end on real Gaia light curves before DR4 arrives. Used one DR3
+  bulk epoch-photometry file from the CDN covering a field 10 deg from the LMC
+  (EpochPhotometry_541067-542174.csv.gz, 28 MB); 300 longest light curves (46-52 transits) converted to the DR4
+  layout under data/dr3test/lc2 (`src/dr3_rehearsal_convert.py`, `LC_ROOT` env var in lc.py), with fake windows
+  drawn from the real DR4 window widths. DR3 is not DR4: no thresholds or choices are taken from these numbers.
+- Found and fixed (all before any DR4 light curve exists, so no real-date information is involved):
+  1. Periodicity never fired: +-365 d segments held < 20 transits at this field's sampling. Now up to +-730 d
+     segments with >= 15 transits per side.
+  2. Residual scale came from the MAD of the whole light curve, so a large step inflated the scale and
+     suppressed itself; residual clipping at +-5 sigma also capped large steps and boxes. Now: white-noise
+     scale from successive differences, and medians (not clipped means) in the step and box statistics.
+  3. The infinite-baseline step let a real step leak into every wrong-date window of the same star (raising the
+     star's own null location). Step baselines are now local (60/180/365 d), and wrong-date windows keep a
+     180 d buffer from the real window (and from the injection window in injection runs).
+  4. With white-noise units, slowly varying stars dominated the null tail (20-33% of stars had a wrong-date
+     Z > 10). Each statistic's denominator now includes the star's red noise, measured robustly from the whole
+     light curve: the robust structure function at the step baseline, and the slow-variability variance
+     (MAD^2 - 1 in white units) for boxes and periodicity. After this the raw null is tame (max over 142 stars x 200
+     windows: step 6, flare 12, dip 3.7).
+  5. Per-star location/scale from wrong windows collapses for zero-inflated families (flare/dip/period are 0 in
+     many windows; MAD = 0 for 17-45% of stars), which made 'locscale' thresholds huge. Added two calibration
+     options to compare on DR4 tune injections: 'hybrid' (pooled scale floor) and 'pooled' (raw statistic with
+     thresholds stratified by the number of transits in the window). `src/evaluate.py` compares them with
+     split-half cross-validated false-alarm counts and tune-set recovery.
+- Timing on DR3 (46-52 transits): null with K = 200 ~0.6 CPU-s per star; injections ~0.9 CPU-s each. DR4 has
+  ~2x the transits; expect ~1-2 CPU-s per star, i.e. ~4-8 h for 59k stars on 4 cores, to be confirmed on the pilot.

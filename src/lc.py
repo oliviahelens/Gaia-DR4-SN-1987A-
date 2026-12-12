@@ -7,9 +7,12 @@ MIN_G_N_OBS = 5          # at least 5 of 9 AF CCDs in the transit-averaged flux
 BAD_PROC_BITS = (1 << 14) | (1 << 15)   # initial-centroid problem, attitude problem
 
 
+LC_ROOT = os.environ.get("LC_ROOT", "data/lc")   # override for the DR3 dress rehearsal
+
+
 def path_for(sid):
     sid = str(sid)
-    return os.path.join("data/lc", sid[-3:], sid + ".csv.gz")
+    return os.path.join(LC_ROOT, sid[-3:], sid + ".csv.gz")
 
 
 def read(sid):
