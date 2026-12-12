@@ -123,3 +123,15 @@ Running log of what was tried, what worked and what failed. Newest entries at th
   gaia_source IPD columns, vari_classifier_result; vari_summary times out even for one source_id, so not used).
 - Per-transit scan angle (`src/scanangle.py`) from gaiadr4.commanded_scan_law (17.3M rows at ~10 s cadence, so
   fetched only around a candidate's transit times); tested on a DR3 light curve: nearest FoV centre 0.15-0.6 deg.
+
+## Bulk vetting table (2026-12-12, 19:14 UTC)
+
+`src/vet_bulk.py` finished: `data/vet_bulk.csv`, 59,147 rows (all sample stars), 3,385 s over 148 TAP batches, no failures after the column fix.
+- All 59,147 have `has_epoch_photometry = True`.
+- `phot_variable_flag`: 42,718 NON_VARIABLE, 13,356 VARIABLE, 2,992 POSSIBLE, 81 NOT_AVAILABLE.
+- Classifier best class present for 6,237 stars (5,861 SOLARLIKE, 187 YSO, 115 ECL, 36 WD, 16 LPV, others < 10).
+- `non_single_star` ≠ 0 for 3,308.
+- `phot_g_scanangle_ampl24` median 0.0018, max 9.8 (spurious-signal table covers 52,104 stars).
+These are used at vetting only; nothing is cut from the search sample on them, because a beacon star could itself be flagged variable. A candidate that is a known periodic/eclipsing variable, has a scan-angle signal, or high `ipd_frac_multi_peak` / `ipd_frac_odd_win` is marked as failed with the reason.
+
+Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shading in candidate figures.
