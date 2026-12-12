@@ -70,3 +70,10 @@ Running log of what was tried, what worked and what failed. Newest entries at th
 - 2027-2035 list (`src/radio_list.py`): 179,657 stars with median arrival 2027.0-2035.99 and RUWE < 1.4,
   22,706 of them with sigma <= 0.25 yr. Nearest are stars opposite the LMC at 6-10 pc (e.g. beta CVn at 8.5 pc,
   2033 Aug 20 +- 6 d).
+- Fallback considered while DataLink is down: the DR4 bulk repository (cdn.gea.esac.esa.int) does hold the
+  FoV-level epoch_photometry (only epoch_astrometry, epoch_image, epoch_photometry_ccd, xp_epoch_spectrum,
+  xp_epoch_crowding and rvs_epoch_spectrum are excluded), as Parquet partitioned into 1,788 HEALPix
+  'regions' (levels 2-6, <= 3.5M sources each). Our 59k targets cover ~1,200 deg^2 around the LMC plus a thin
+  shell elsewhere, so whole-region downloads would be hundreds of GB: over budget. The directory listing is served
+  by gaia-dr4.eu-1.cdn77-storage.com (not allowed), so file names can't be discovered either. Not pursued.
+- DR4 epoch data run from OBMT revolution 1076 (2014 July) to 9103 (2020 January).
