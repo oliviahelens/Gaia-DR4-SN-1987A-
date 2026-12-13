@@ -153,3 +153,4 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - 2026-12-13 06:34 UTC: three DataLink tries, all empty replies after ~10.6 s; TAP answers in 1.4 s.
   A helpdesk ticket was drafted (unsent) in the user's Gmail at their request; no contact made from here.
 - 2026-12-13 09:37 UTC: HTTP 500 after 68 s, same DB-connection message. Unchanged.
+- 2026-12-13 12:39 UTC: three empty replies after ~10.5 s; TAP fine. Unchanged (~19.5 h of outage).
