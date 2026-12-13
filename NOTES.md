@@ -156,3 +156,4 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - 2026-12-13 12:39 UTC: three empty replies after ~10.5 s; TAP fine. Unchanged (~19.5 h of outage).
 - 2026-12-13 15:42 UTC: HTTP 500 after 69 s, same DB-connection message (~22.5 h of outage).
 - 2026-12-13 18:44 UTC: two empty replies, then HTTP 500 with the same DB-connection message (~25.5 h of outage).
+- 2026-12-13 21:47 UTC: one empty reply, then HTTP 500 with the same DB-connection message (~28.5 h of outage).
