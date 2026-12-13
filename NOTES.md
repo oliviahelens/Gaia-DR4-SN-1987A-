@@ -152,3 +152,4 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
   message. The empty replies look like the same backend failure surfacing as a front-end timeout.
 - 2026-12-13 06:34 UTC: three DataLink tries, all empty replies after ~10.6 s; TAP answers in 1.4 s.
   A helpdesk ticket was drafted (unsent) in the user's Gmail at their request; no contact made from here.
+- 2026-12-13 09:37 UTC: HTTP 500 after 68 s, same DB-connection message. Unchanged.
