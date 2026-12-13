@@ -145,3 +145,8 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
   returns 200, so the cut is on ESA's side, not this session's proxy.
 - No ESA status page is reachable from here (www.cosmos.esa.int and support.cosmos.esa.int are outside the session's
   allowed hosts). Gaia helpdesk form, per web search: support.cosmos.esa.int/gaia (no login needed); not contacted.
+- 2026-12-13 00:30 UTC: HTTP 500 again (same DB-connection message). The container is reclaimed whenever this
+  session is idle, so the background probe loop does not survive between check-ins; probes are now made at
+  scheduled check-ins (~3 h apart).
+- 2026-12-13 03:30 UTC: empty reply after ~10 s twice, then HTTP 500 after 69 s with the same DB-connection
+  message. The empty replies look like the same backend failure surfacing as a front-end timeout.
