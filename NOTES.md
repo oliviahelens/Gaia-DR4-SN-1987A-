@@ -135,3 +135,13 @@ Running log of what was tried, what worked and what failed. Newest entries at th
 These are used at vetting only; nothing is cut from the search sample on them, because a beacon star could itself be flagged variable. A candidate that is a known periodic/eclipsing variable, has a scan-angle signal, or high `ipd_frac_multi_peak` / `ipd_frac_odd_win` is marked as failed with the reason.
 
 Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shading in candidate figures.
+
+## DataLink outage log (2026-12-12/13)
+- 2026-12-12 17:16 to 21:29 UTC: 24 probes, every 10-11 min, all HTTP 500 ("Could not retrieve data from table
+  dl_auxiliary_schema.join_tap_aux / Unable to create connection to database"). TAP worked throughout.
+- The container restarted between 21:29 and 00:26 UTC and the probe loop died with it; restarted 00:30 UTC.
+- 2026-12-13 00:26 UTC: behaviour changed. DataLink (DR4 and DR3) now accepts the TLS connection and closes it after
+  ~10 s with no HTTP response (curl 52, "Empty reply from server"). A 15 s TAP query through the same proxy
+  returns 200, so the cut is on ESA's side, not this session's proxy.
+- No ESA status page is reachable from here (www.cosmos.esa.int and support.cosmos.esa.int are outside the session's
+  allowed hosts). Gaia helpdesk form, per web search: support.cosmos.esa.int/gaia (no login needed); not contacted.
