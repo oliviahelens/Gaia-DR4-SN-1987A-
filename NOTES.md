@@ -158,3 +158,12 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - 2026-12-13 18:44 UTC: two empty replies, then HTTP 500 with the same DB-connection message (~25.5 h of outage).
 - 2026-12-13 21:47 UTC: one empty reply, then HTTP 500 with the same DB-connection message (~28.5 h of outage).
 - 2026-12-14 00:41 UTC: paused DataLink checks at the user's request; one check scheduled for 2026-12-17 15:00 UTC.
+- 2026-12-17 15:00 UTC (after the user's pause): DataLink now answers quickly, with a different error.
+  `DATA_STRUCTURE=INDIVIDUAL` is refused: "The 'INDIVIDUAL' data structure has been deprecated - use
+  'DATAMODEL_STANDARD' instead". With `DATAMODEL_STANDARD` (FORMAT csv, votable and ecsv; sample star
+  4736075559880622976) every request returns HTTP 500 after 26-32 s: a Tomcat page with
+  `IllegalStateException: getOutputStream() has already been called` from
+  `esavo.sl.controller.DataRetrievalController.dumpException`, i.e. the retrieval failed and the error report then
+  failed too, hiding the real cause. The `datalink/links` endpoint timed out at 90 s (twice). TAP is fine.
+  `src/fetch_lc.py` and `src/datalink_probe.sh` now use `DATAMODEL_STANDARD`; the response layout under this
+  structure is unknown until a request succeeds, so the parser in `fetch_lc.py` must be checked at the pilot.

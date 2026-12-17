@@ -21,7 +21,7 @@ def path_for(sid):
 
 def fetch_batch(ids, fmt="csv"):
     data = dict(RETRIEVAL_TYPE="EPOCH_PHOTOMETRY", ID=",".join(str(i) for i in ids), FORMAT=fmt,
-                RELEASE="Gaia DR4", DATA_STRUCTURE="INDIVIDUAL", VALID_DATA="false")
+                RELEASE="Gaia DR4", DATA_STRUCTURE="DATAMODEL_STANDARD", VALID_DATA="false")
     r = requests.post(URL, data=data, headers=UA, timeout=900)
     if r.status_code != 200:
         raise RuntimeError("DataLink %d: %s" % (r.status_code, r.text[:400].replace("\n", " ")))
