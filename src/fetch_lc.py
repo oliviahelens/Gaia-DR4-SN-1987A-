@@ -1,6 +1,10 @@
-"""Fetch Gaia DR4 epoch photometry through DataLink, gently: one request at a time, batches of BATCH ids,
-retries with backoff, resumable (skips ids already on disk). Each source's light curve is written to
-data/lc/<source_id[-3:]>/<source_id>.csv.gz.
+"""Fetch Gaia DR4 epoch photometry through DataLink, gently: one request at a time per process, batches of
+BATCH ids, retries with backoff, resumable (skips ids already on disk or in MISSING). Each source's light
+curve is written to data/lc/<source_id[-3:]>/<source_id>.csv.gz.
+
+Several processes can share one queue: each claims its next batch with a file per id in data/lc_claims
+(created exclusively), so no id is requested twice. Claims of processes that have exited are cleared at start.
+We run two (approved by the user on Dec 21).
 
 Usage: python3 src/fetch_lc.py ids.txt [max_ids]
 """
@@ -56,7 +60,8 @@ def split_and_save(content):
         for sid, g in df.groupby("source_id"):
             p = path_for(sid)
             os.makedirs(os.path.dirname(p), exist_ok=True)
-            g.to_csv(p, index=False, compression="gzip")
+            g.to_csv(p + ".tmp", index=False, compression="gzip")
+            os.replace(p + ".tmp", p)   # atomic: a parallel stream never sees half a file
             n += 1
     return n
 
@@ -65,41 +70,105 @@ MISSING = "data/lc_missing.txt"   # ids a successful request returned no light c
 MAX_SECONDS = float(os.environ.get("LC_MAX_SECONDS", "inf"))   # stop cleanly after this long (chunked runs)
 
 
+CLAIMS = "data/lc_claims"   # one empty-ish file per id a running process has taken: lets several streams share a queue
+
+
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def clean_claims():
+    """Drop claims left by processes that are no longer running."""
+    os.makedirs(CLAIMS, exist_ok=True)
+    n = 0
+    for f in os.listdir(CLAIMS):
+        q = os.path.join(CLAIMS, f)
+        try:
+            pid = int(open(q).read().strip() or -1)
+        except (OSError, ValueError):
+            pid = -1
+        if not _alive(pid):
+            try:
+                os.remove(q)
+                n += 1
+            except OSError:
+                pass
+    return n
+
+
+def claim_next(todo, start, missing, size=BATCH):
+    """Claim the next `size` ids, in queue order, that are not on disk, missing or claimed by another stream."""
+    b, k = [], start
+    while k < len(todo) and len(b) < size:
+        i = todo[k]
+        k += 1
+        if os.path.exists(path_for(i)) or str(i) in missing:
+            continue
+        try:
+            fd = os.open(os.path.join(CLAIMS, str(i)), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            continue
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        b.append(i)
+    return b, k
+
+
+def release(b):
+    for i in b:
+        try:
+            os.remove(os.path.join(CLAIMS, str(i)))
+        except OSError:
+            pass
+
+
 def run(ids, log=print, pause=2.0, max_seconds=MAX_SECONDS):
     missing = set(l.strip() for l in open(MISSING)) if os.path.exists(MISSING) else set()
     todo = [i for i in ids if not os.path.exists(path_for(i)) and str(i) not in missing]
-    log("%d ids, %d to fetch (%d known missing)" % (len(ids), len(todo), len(missing)))
+    stale = clean_claims()
+    log("%d ids, %d to fetch (%d known missing, %d stale claims cleared)" % (len(ids), len(todo), len(missing), stale))
     t0 = time.time()
-    got = 0
-    for k in range(0, len(todo), BATCH):
+    got, pos, j = 0, 0, 0
+    while True:
         if time.time() - t0 > max_seconds:
-            log("time limit reached: %d fetched this run, %d left" % (got, len(todo) - k))
+            log("time limit reached: %d fetched this run" % got)
             break
-        b = todo[k:k + BATCH]
-        for attempt in range(6):
-            try:
-                tb = time.time()
-                content = fetch_batch(b)
-                n = split_and_save(content)
-                got += n
-                gone = [i for i in b if not os.path.exists(path_for(i))]
-                if gone:
-                    with open(MISSING, "a") as fh:
-                        fh.write("".join(str(i) + "\n" for i in gone))
-                log("batch %d: %d/%d light curves, %.1f MB, %.1f s (total %d, %.0f s)" % (
-                    k // BATCH, n, len(b), len(content) / 1e6, time.time() - tb, got, time.time() - t0))
-                break
-            except Exception as e:
-                wait = 30 * 2 ** attempt
-                log("batch %d attempt %d failed: %s; waiting %d s" % (k // BATCH, attempt, str(e)[:300], wait))
-                time.sleep(wait)
-        else:
-            log("batch %d given up" % (k // BATCH))
+        b, pos = claim_next(todo, pos, missing)
+        if not b:
+            log("all done: %d fetched this run" % got)
+            break
+        keep = []   # ids that came back empty keep their claim until this process exits (then they are in MISSING)
+        try:
+            for attempt in range(6):
+                try:
+                    tb = time.time()
+                    content = fetch_batch(b)
+                    n = split_and_save(content)
+                    got += n
+                    gone = [i for i in b if not os.path.exists(path_for(i))]
+                    if gone:
+                        with open(MISSING, "a") as fh:
+                            fh.write("".join(str(i) + "\n" for i in gone))
+                        missing.update(str(i) for i in gone)
+                        keep = gone
+                    log("batch %d: %d/%d light curves, %.1f MB, %.1f s (total %d, %.0f s)" % (
+                        j, n, len(b), len(content) / 1e6, time.time() - tb, got, time.time() - t0))
+                    break
+                except Exception as e:
+                    wait = 30 * 2 ** attempt
+                    log("batch %d attempt %d failed: %s; waiting %d s" % (j, attempt, str(e)[:300], wait))
+                    time.sleep(wait)
+            else:
+                log("batch %d given up" % j)
+        finally:
+            release([i for i in b if i not in keep])
+        j += 1
         time.sleep(pause)
-    else:
-        log("all done: %d fetched this run" % got)
     return got
-
 
 if __name__ == "__main__":
     ids = [l.strip() for l in open(sys.argv[1]) if l.strip()]

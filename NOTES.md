@@ -207,3 +207,11 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - Requests are anonymous. It's unknown whether a logged-in account would be faster.
 - Options for the user: two parallel streams (about 3 days, but twice the load on ESA), or stop the queue at a window-width cut. The queue is sorted narrowest first: ≤300 d is 26.3k stars, ≤400 d is 31.7k.
 - Not proposed: skipping stars Gaia flags as VARIABLE (11,531 of 42,902). A real beacon could itself trigger that flag.
+
+### Dec 21, two download streams (approved by the user)
+- fetch_lc.py now uses a shared claim queue. Each process claims its next 25 ids by creating a file per id in data/lc_claims with O_EXCL.
+- Stars that come back empty keep their claim until the process exits, by which time they are in lc_missing.txt. Claims left by exited processes are cleared when a process starts.
+- Light-curve files are written to a .tmp file and then renamed.
+- A simulated test (two threads, fake server, ids reserved by a "live" process) requested each id exactly once.
+- Stream B started at 03:17 UTC and logs to data/fetch_s1.log. The 450 ids that chunk 2 (old code, pid 671) could still reach were reserved under pid 671.
+- When chunk 2 exits, stream A restarts on the new code and logs to data/fetch_s0.log.
