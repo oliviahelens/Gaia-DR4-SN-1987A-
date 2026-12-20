@@ -234,3 +234,4 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
   - Added LC_COOLDOWN to fetch_lc.py: after a batch is given up, wait 30 min before the next one.
   - A single stream continues as the probe.
 - The second stream restarts only once batches succeed again.
+- 11:06–12:55 UTC: the single stream with cooldown got 0 of 2 batches, every attempt a DataLink 500. I've switched to src/datalink_probe.sh: one single-star request every 30 min, run as bounded background chunks, stopping at the first success. Both streams restart when it succeeds.
