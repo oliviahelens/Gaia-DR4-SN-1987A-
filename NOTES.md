@@ -215,3 +215,12 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - A simulated test (two threads, fake server, ids reserved by a "live" process) requested each id exactly once.
 - Stream B started at 03:17 UTC and logs to data/fetch_s1.log. The 450 ids that chunk 2 (old code, pid 671) could still reach were reserved under pid 671.
 - When chunk 2 exits, stream A restarts on the new code and logs to data/fetch_s0.log.
+
+### Dec 21, null check on the first 4,595 downloaded stars
+- Blind: wrong dates only. 1,864 s on 3 workers, about 1.2 s per star per worker, so about 3.6 h for the full set on 4 workers.
+- Status: 4,147 ok (90%), 445 window_outside_lc, 3 no_room_for_wrong_dates, 0 errors.
+- These are the narrowest windows, median 30 d. The 445 failures fail the "≥5 points on each side" test on real sampling, which the 40 d prefilter margin can't guarantee.
+- Median number of good transits per star: 87.
+- Wrong windows: 31% contain 0 points, 26% contain 1, and 12% contain 3 or more.
+  - For an empty window, window_stats uses the first observation after the window, as designed. The flare and dip statistics are 0 in about 30% of these windows.
+  - Sparse windows are expected for narrow windows at Gaia's cadence. The injection tests will show what that costs in sensitivity.
