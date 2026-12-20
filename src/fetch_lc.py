@@ -4,13 +4,13 @@ data/lc/<source_id[-3:]>/<source_id>.csv.gz.
 
 Usage: python3 src/fetch_lc.py ids.txt [max_ids]
 """
-import sys, os, io, time, zipfile, gzip
+import sys, os, io, re, time, zipfile, gzip
 import requests
 import pandas as pd
 
 URL = "https://gea.esac.esa.int/data-server/data"
 UA = {"User-Agent": "sn1987a-ellipsoid-search/0.1 (python-requests)"}
-BATCH = 200
+BATCH = int(os.environ.get("LC_BATCH", 25))
 OUT = "data/lc"
 
 
@@ -19,21 +19,32 @@ def path_for(sid):
     return os.path.join(OUT, sid[-3:], sid + ".csv.gz")
 
 
+def error_text(t):
+    """The useful part of an archive error page (drop style blocks, tags and Java stack frames)."""
+    t = re.sub(r"<style.*?</style>", " ", t, flags=re.S)
+    t = re.sub(r"<[^>]+>", " ", t)
+    t = " ".join(w for w in t.split())
+    return t[:500]
+
+
 def fetch_batch(ids, fmt="csv"):
     data = dict(RETRIEVAL_TYPE="EPOCH_PHOTOMETRY", ID=",".join(str(i) for i in ids), FORMAT=fmt,
                 RELEASE="Gaia DR4", DATA_STRUCTURE="DATAMODEL_STANDARD", VALID_DATA="false")
     r = requests.post(URL, data=data, headers=UA, timeout=900)
     if r.status_code != 200:
-        raise RuntimeError("DataLink %d: %s" % (r.status_code, r.text[:400].replace("\n", " ")))
+        raise RuntimeError("DataLink %d: %s" % (r.status_code, error_text(r.text)))
     return r.content
 
 
 def split_and_save(content):
     """Unpack the DataLink zip (one file per source) and save each light curve."""
     n = 0
-    zf = zipfile.ZipFile(io.BytesIO(content))
-    for name in zf.namelist():
-        raw = zf.read(name)
+    if content[:2] != b"PK":  # a single-id request comes back as a bare CSV, not a zip
+        files = [("single.csv", content)]
+    else:
+        zf = zipfile.ZipFile(io.BytesIO(content))
+        files = [(name, zf.read(name)) for name in zf.namelist()]
+    for name, raw in files:
         if name.endswith(".csv") or name.endswith(".ecsv"):
             txt = raw.decode()
             lines = [l for l in txt.splitlines() if not l.startswith("#")]

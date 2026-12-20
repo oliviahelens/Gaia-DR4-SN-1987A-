@@ -167,3 +167,23 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
   failed too, hiding the real cause. The `datalink/links` endpoint timed out at 90 s (twice). TAP is fine.
   `src/fetch_lc.py` and `src/datalink_probe.sh` now use `DATAMODEL_STANDARD`; the response layout under this
   structure is unknown until a request succeeds, so the parser in `fetch_lc.py` must be checked at the pilot.
+
+## 2026-12-20 — DataLink back; 100-star pilot
+- 00:18 UTC: DataLink works again with `DATA_STRUCTURE=DATAMODEL_STANDARD`. One id gives a bare CSV; several ids
+  give a zip with one CSV per source (`EPOCH_PHOTOMETRY_Gaia_DR4_<id>.csv`). One row per FoV transit, columns
+  solution_id, source_id, transit_id, g_n_obs, g/bp/rp _obs_time, _flux, _flux_error, _flux_over_error, _mag,
+  transit_acq_flags, transit_proc_flags, phot_ccd_proc_flags, xp_ccd_info_flags. `fetch_lc.py` handles both.
+- A 100-id request failed with HTTP 500 after 4 min; batches of 25 work. Error pages are now reduced to their text.
+- Pilot (first 100 rows of sample_main = random): 100/100 light curves, 607 s total = 6.1 s per star
+  (server time per id is ~6 s whatever the batch size: 1 id 6.6 s, 3 ids 22 s, 25 ids 147-157 s). 12 kB/star.
+  Median 79 good transits per star (5-95%: 68-114).
+- transit_proc_flags bits re-checked against the DR4 datamodel page: bit 14 = initial-centroid problems,
+  bit 15 = attitude problems, as already used in `lc.py` (unchanged).
+- Null on the pilot (K = 200, 4 workers): 24 s wall for 100 stars. Status: ok 56, window_outside_lc 19,
+  no_room_for_wrong_dates 25 (windows 477-1549 d, median 918 d).
+- `src/prefilter.py`: geometric pre-download version of both cuts (DR4 span, 40 d edge margin). On the pilot it keeps
+  all 56 searchable stars and drops 30 of the 44 others. Full sample: 42,902 of 59,147 kept (expected searchable
+  ~34,000), ordered narrowest window first in data/fetch_ids_prefiltered.txt.
+- Runtime estimate: download 42,902 x 6.1 s = 72 h, one request at a time; processing (null ~3 h on 4 cores,
+  injections ~1 h) ~4 h. Total ~3 days: over the 24 h limit -> asked the user.
+  Narrowest-first subsets: windows <= 60 d 5,816 stars (9.8 h); <= 120 d 12,310 (20.8 h); <= 180 d 17,704 (29.9 h).
