@@ -197,3 +197,13 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - Batches 0–18 took 146–192 s each (about 6.6 s per star). Batches 19–25 took 243–292 s (about 10.5 s per star). The slowdown is on ESA's side, and the request pattern did not change.
 - At 10.5 s per star, the remaining 42,182 stars take about 5 days instead of 3. The download continues unchanged; I'll re-estimate after chunk 2.
 - Dec 21: the user approved the longer ~5-day download.
+
+### Dec 21, looking for a faster route
+- Bulk files on cdn.gea.esac.esa.int: ruled out. The stars span the whole sky, so we'd need nearly all of DR4's epoch photometry, which is far over 100 GB.
+- TAP: DR4 has no epoch-photometry table, so DataLink is the only way to get the light curves.
+- DATA_STRUCTURE=COMBINED is refused; DR4 accepts only DATAMODEL_GAIA or DATAMODEL_STANDARD.
+- DATAMODEL_GAIA, 5 IDs: 58 s, about 11.6 s per star, no faster than the current format.
+- That test ran alongside the main download, whose batch rate did not drop (12.4 s per star). So the server seems to handle a second request in parallel.
+- Requests are anonymous. It's unknown whether a logged-in account would be faster.
+- Options for the user: two parallel streams (about 3 days, but twice the load on ESA), or stop the queue at a window-width cut. The queue is sorted narrowest first: ≤300 d is 26.3k stars, ≤400 d is 31.7k.
+- Not proposed: skipping stars Gaia flags as VARIABLE (11,531 of 42,902). A real beacon could itself trigger that flag.
