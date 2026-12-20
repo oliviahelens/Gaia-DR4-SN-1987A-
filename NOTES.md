@@ -191,3 +191,8 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
   (batches of 25, one request at a time, 2 s pause) in chunks of <= 5,000 s each (`LC_MAX_SECONDS`), so each
   chunk ends inside the session's 2 h background limit; the container is reclaimed when nothing runs. Ids that a
   successful request returns nothing for go to data/lc_missing.txt and are not re-requested. Log: data/fetch_full.log.
+
+### Dec 21, chunk 1
+- 650 stars in 5,040 s, with no failures and no empty results.
+- Batches 0–18 took 146–192 s each (about 6.6 s per star). Batches 19–25 took 243–292 s (about 10.5 s per star). The slowdown is on ESA's side, and the request pattern did not change.
+- At 10.5 s per star, the remaining 42,182 stars take about 5 days instead of 3. The download continues unchanged; I'll re-estimate after chunk 2.
