@@ -196,3 +196,4 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - 650 stars in 5,040 s, with no failures and no empty results.
 - Batches 0–18 took 146–192 s each (about 6.6 s per star). Batches 19–25 took 243–292 s (about 10.5 s per star). The slowdown is on ESA's side, and the request pattern did not change.
 - At 10.5 s per star, the remaining 42,182 stars take about 5 days instead of 3. The download continues unchanged; I'll re-estimate after chunk 2.
+- Dec 21: the user approved the longer ~5-day download.
