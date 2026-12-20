@@ -192,13 +192,13 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
   chunk ends inside the session's 2 h background limit; the container is reclaimed when nothing runs. Ids that a
   successful request returns nothing for go to data/lc_missing.txt and are not re-requested. Log: data/fetch_full.log.
 
-### Dec 21, chunk 1
+### Dec 20, chunk 1
 - 650 stars in 5,040 s, with no failures and no empty results.
 - Batches 0–18 took 146–192 s each (about 6.6 s per star). Batches 19–25 took 243–292 s (about 10.5 s per star). The slowdown is on ESA's side, and the request pattern did not change.
 - At 10.5 s per star, the remaining 42,182 stars take about 5 days instead of 3. The download continues unchanged; I'll re-estimate after chunk 2.
-- Dec 21: the user approved the longer ~5-day download.
+- Dec 20: the user approved the longer ~5-day download.
 
-### Dec 21, looking for a faster route
+### Dec 20, looking for a faster route
 - Bulk files on cdn.gea.esac.esa.int: ruled out. The stars span the whole sky, so we'd need nearly all of DR4's epoch photometry, which is far over 100 GB.
 - TAP: DR4 has no epoch-photometry table, so DataLink is the only way to get the light curves.
 - DATA_STRUCTURE=COMBINED is refused; DR4 accepts only DATAMODEL_GAIA or DATAMODEL_STANDARD.
@@ -208,7 +208,7 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - Options for the user: two parallel streams (about 3 days, but twice the load on ESA), or stop the queue at a window-width cut. The queue is sorted narrowest first: ≤300 d is 26.3k stars, ≤400 d is 31.7k.
 - Not proposed: skipping stars Gaia flags as VARIABLE (11,531 of 42,902). A real beacon could itself trigger that flag.
 
-### Dec 21, two download streams (approved by the user)
+### Dec 20, two download streams (approved by the user)
 - fetch_lc.py now uses a shared claim queue. Each process claims its next 25 ids by creating a file per id in data/lc_claims with O_EXCL.
 - Stars that come back empty keep their claim until the process exits, by which time they are in lc_missing.txt. Claims left by exited processes are cleared when a process starts.
 - Light-curve files are written to a .tmp file and then renamed.
@@ -216,7 +216,7 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - Stream B started at 03:17 UTC and logs to data/fetch_s1.log. The 450 ids that chunk 2 (old code, pid 671) could still reach were reserved under pid 671.
 - When chunk 2 exits, stream A restarts on the new code and logs to data/fetch_s0.log.
 
-### Dec 21, null check on the first 4,595 downloaded stars
+### Dec 20, null check on the first 4,595 downloaded stars
 - Blind: wrong dates only. 1,864 s on 3 workers, about 1.2 s per star per worker, so about 3.6 h for the full set on 4 workers.
 - Status: 4,147 ok (90%), 445 window_outside_lc, 3 no_room_for_wrong_dates, 0 errors.
 - These are the narrowest windows, median 30 d. The 445 failures fail the "≥5 points on each side" test on real sampling, which the 40 d prefilter margin can't guarantee.
@@ -225,7 +225,7 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
   - For an empty window, window_stats uses the first observation after the window, as designed. The flare and dip statistics are 0 in about 30% of these windows.
   - Sparse windows are expected for narrow windows at Gaia's cadence. The injection tests will show what that costs in sensitivity.
 
-### Dec 21, second outage (from about 10:23 UTC)
+### Dec 20, second outage (from about 10:23 UTC)
 - Both streams began failing at about 10:23 UTC. The failures were proxy resets, "Response ended prematurely", and DataLink 500 `IllegalStateException: getOutputStream() has already been called` (the same error as Dec 17).
 - At 11:07, TAP also answered `503 Server overloaded`, so the whole archive was down, not only DataLink.
 - Before the outage: 6,600 light curves, 0 missing. Stream A gave up one batch, which will be retried in a later run.

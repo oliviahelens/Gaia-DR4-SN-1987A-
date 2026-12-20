@@ -4,7 +4,7 @@ curve is written to data/lc/<source_id[-3:]>/<source_id>.csv.gz.
 
 Several processes can share one queue: each claims its next batch with a file per id in data/lc_claims
 (created exclusively), so no id is requested twice. Claims of processes that have exited are cleared at start.
-We run two (approved by the user on Dec 21).
+We run two (approved by the user on Dec 20).
 
 Usage: python3 src/fetch_lc.py ids.txt [max_ids]
 """
