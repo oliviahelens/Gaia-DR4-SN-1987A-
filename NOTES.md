@@ -224,3 +224,13 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - Wrong windows: 31% contain 0 points, 26% contain 1, and 12% contain 3 or more.
   - For an empty window, window_stats uses the first observation after the window, as designed. The flare and dip statistics are 0 in about 30% of these windows.
   - Sparse windows are expected for narrow windows at Gaia's cadence. The injection tests will show what that costs in sensitivity.
+
+### Dec 21, second outage (from about 10:23 UTC)
+- Both streams began failing at about 10:23 UTC. The failures were proxy resets, "Response ended prematurely", and DataLink 500 `IllegalStateException: getOutputStream() has already been called` (the same error as Dec 17).
+- At 11:07, TAP also answered `503 Server overloaded`, so the whole archive was down, not only DataLink.
+- Before the outage: 6,600 light curves, 0 missing. Stream A gave up one batch, which will be retried in a later run.
+- Response, to go easy on the server:
+  - Stopped stream B.
+  - Added LC_COOLDOWN to fetch_lc.py: after a batch is given up, wait 30 min before the next one.
+  - A single stream continues as the probe.
+- The second stream restarts only once batches succeed again.

@@ -68,6 +68,7 @@ def split_and_save(content):
 
 MISSING = "data/lc_missing.txt"   # ids a successful request returned no light curve for: not asked again
 MAX_SECONDS = float(os.environ.get("LC_MAX_SECONDS", "inf"))   # stop cleanly after this long (chunked runs)
+COOLDOWN = float(os.environ.get("LC_COOLDOWN", 1800))   # after a batch is given up, wait this long (archive likely down)
 
 
 CLAIMS = "data/lc_claims"   # one empty-ish file per id a running process has taken: lets several streams share a queue
@@ -163,7 +164,9 @@ def run(ids, log=print, pause=2.0, max_seconds=MAX_SECONDS):
                     log("batch %d attempt %d failed: %s; waiting %d s" % (j, attempt, str(e)[:300], wait))
                     time.sleep(wait)
             else:
-                log("batch %d given up" % j)
+                rest = max(0.0, min(COOLDOWN, max_seconds - (time.time() - t0)))
+                log("batch %d given up; cooling down %.0f s" % (j, rest))
+                time.sleep(rest)
         finally:
             release([i for i in b if i not in keep])
         j += 1
