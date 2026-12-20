@@ -187,3 +187,7 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - Runtime estimate: download 42,902 x 6.1 s = 72 h, one request at a time; processing (null ~3 h on 4 cores,
   injections ~1 h) ~4 h. Total ~3 days: over the 24 h limit -> asked the user.
   Narrowest-first subsets: windows <= 60 d 5,816 stars (9.8 h); <= 120 d 12,310 (20.8 h); <= 180 d 17,704 (29.9 h).
+- 2026-12-20 01:08 UTC: user approved the full ~3-day download. Running `fetch_lc.py data/fetch_ids_prefiltered.txt`
+  (batches of 25, one request at a time, 2 s pause) in chunks of <= 5,000 s each (`LC_MAX_SECONDS`), so each
+  chunk ends inside the session's 2 h background limit; the container is reclaimed when nothing runs. Ids that a
+  successful request returns nothing for go to data/lc_missing.txt and are not re-requested. Log: data/fetch_full.log.

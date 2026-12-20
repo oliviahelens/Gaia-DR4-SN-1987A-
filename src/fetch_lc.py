@@ -61,12 +61,20 @@ def split_and_save(content):
     return n
 
 
-def run(ids, log=print, pause=2.0):
-    todo = [i for i in ids if not os.path.exists(path_for(i))]
-    log("%d ids, %d to fetch" % (len(ids), len(todo)))
+MISSING = "data/lc_missing.txt"   # ids a successful request returned no light curve for: not asked again
+MAX_SECONDS = float(os.environ.get("LC_MAX_SECONDS", "inf"))   # stop cleanly after this long (chunked runs)
+
+
+def run(ids, log=print, pause=2.0, max_seconds=MAX_SECONDS):
+    missing = set(l.strip() for l in open(MISSING)) if os.path.exists(MISSING) else set()
+    todo = [i for i in ids if not os.path.exists(path_for(i)) and str(i) not in missing]
+    log("%d ids, %d to fetch (%d known missing)" % (len(ids), len(todo), len(missing)))
     t0 = time.time()
     got = 0
     for k in range(0, len(todo), BATCH):
+        if time.time() - t0 > max_seconds:
+            log("time limit reached: %d fetched this run, %d left" % (got, len(todo) - k))
+            break
         b = todo[k:k + BATCH]
         for attempt in range(6):
             try:
@@ -74,6 +82,10 @@ def run(ids, log=print, pause=2.0):
                 content = fetch_batch(b)
                 n = split_and_save(content)
                 got += n
+                gone = [i for i in b if not os.path.exists(path_for(i))]
+                if gone:
+                    with open(MISSING, "a") as fh:
+                        fh.write("".join(str(i) + "\n" for i in gone))
                 log("batch %d: %d/%d light curves, %.1f MB, %.1f s (total %d, %.0f s)" % (
                     k // BATCH, n, len(b), len(content) / 1e6, time.time() - tb, got, time.time() - t0))
                 break
@@ -84,6 +96,8 @@ def run(ids, log=print, pause=2.0):
         else:
             log("batch %d given up" % (k // BATCH))
         time.sleep(pause)
+    else:
+        log("all done: %d fetched this run" % got)
     return got
 
 
