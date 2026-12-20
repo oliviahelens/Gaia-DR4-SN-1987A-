@@ -235,3 +235,4 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
   - A single stream continues as the probe.
 - The second stream restarts only once batches succeed again.
 - 11:06–12:55 UTC: the single stream with cooldown got 0 of 2 batches, every attempt a DataLink 500. I've switched to src/datalink_probe.sh: one single-star request every 30 min, run as bounded background chunks, stopping at the first success. Both streams restart when it succeeds.
+- DataLink came back at 22:24 UTC (the probe got a 200), about 12 h after the outage began. Stream A restarted at 22:24, with its first batch of 25 in 68.5 s (2.7 s per star, faster than before). Stream B restarted after that.
