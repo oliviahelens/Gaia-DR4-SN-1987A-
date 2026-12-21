@@ -263,3 +263,10 @@ Part 4 done (1,879 s, 3,150 stars): 2,807 ok, 333 window_outside_lc, 8 too_few, 
 23,800 stars.
 Part 5 done (2,105 s, 3,650 stars): 3,176 ok, 460 window_outside_lc, 10 too_few, 3 no_room, 1 no_lc (zero good
 transits), 0 errors. Parts 0-5 cover 27,450 stars. DataLink steady at ~150-220 s per batch since 17:00 UTC, no errors.
+
+### Dec 21 23:18 UTC: container restart
+The cloud container restarted. data/ survived (31,850 light curves, null parts 0-5). Lost: two download batches in
+flight and null part 6, which was 3,500/3,875 stars in (process.py writes only at the end). Recovery: removed the 50
+claim files left by the dead fetchers (pids 7848/7949; nothing else was running), checked that the 60 newest light
+curves read cleanly (writes go through a .tmp file and an atomic rename, so no partial files), restarted both streams,
+and reran part 6 on 4,400 stars (everything downloaded since part 5).
