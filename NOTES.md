@@ -244,3 +244,7 @@ merge into exactly what one full run would give. Part 0 is the Dec 20 partial ru
 changed since Dec 12); part 1 is the next 9,030 stars, run on 2 workers at low priority. The download itself slowed
 again overnight (to ~170-290 s per 25-star batch per stream around 01:00 UTC, ~130-160 s by 04:00) with only
 occasional connection resets that recovered on the first retry.
+Part 1 done (4,794 s on 2 workers): 8,013 ok, 964 window_outside_lc, 30 too_few, 22 no_room_for_wrong_dates, 0 errors,
+and 1 "no_lc" that is really a light curve with zero good transits after cleaning (status label reused; treated as too_few).
+The share of window_outside_lc (11%) is a little higher than in part 0 (10%), as expected: the queue is sorted narrowest
+window first, so later stars have wider windows that more often run past the light curve's ends.
