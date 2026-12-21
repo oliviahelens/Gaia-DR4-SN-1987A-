@@ -256,3 +256,6 @@ no errors. With stream B stopped for a few minutes, stream A alone was just as s
 cause; TAP answered a TOP 1 query in 4 s. This looks like yesterday's run-up to the 10:23 UTC outage. If it stays at
 ~730 s per batch, the remaining ~25,000 stars would take ~100 h and run past the approved 5 days (to Dec 25 01:00 UTC);
 earlier slow spells recovered within a few hours, so the download continues and I re-estimate at each chunk.
+Part 3 done (1,836 s, 3,100 stars): 2,731 ok, 356 window_outside_lc, 11 too_few, 1 no_room, 1 no_lc (zero good
+transits), 0 errors. Parts 0-3 cover 20,650 stars. DataLink: a 2-minute burst of 500/503 errors at 12:04 UTC that both
+streams rode out on retry, then fast (~60-90 s per batch) until ~13:00, ~190-200 s after.
