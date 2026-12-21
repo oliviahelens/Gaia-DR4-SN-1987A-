@@ -248,3 +248,11 @@ Part 1 done (4,794 s on 2 workers): 8,013 ok, 964 window_outside_lc, 30 too_few,
 and 1 "no_lc" that is really a light curve with zero good transits after cleaning (status label reused; treated as too_few).
 The share of window_outside_lc (11%) is a little higher than in part 0 (10%), as expected: the queue is sorted narrowest
 window first, so later stars have wider windows that more often run past the light curve's ends.
+Part 2 done (2,398 s, 3,925 stars): 3,474 ok, 434 window_outside_lc, 17 too_few, 0 errors. Parts 0-2 cover 17,550 stars.
+
+### Dec 21 morning: DataLink slowing again
+From ~08:15 UTC batch times rose from ~150-250 s to 620 s, then ~730 s by 09:05 (about 29 s per star per stream), with
+no errors. With stream B stopped for a few minutes, stream A alone was just as slow (443 s), so our load is not the
+cause; TAP answered a TOP 1 query in 4 s. This looks like yesterday's run-up to the 10:23 UTC outage. If it stays at
+~730 s per batch, the remaining ~25,000 stars would take ~100 h and run past the approved 5 days (to Dec 25 01:00 UTC);
+earlier slow spells recovered within a few hours, so the download continues and I re-estimate at each chunk.
