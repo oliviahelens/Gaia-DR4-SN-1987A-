@@ -270,3 +270,5 @@ flight and null part 6, which was 3,500/3,875 stars in (process.py writes only a
 claim files left by the dead fetchers (pids 7848/7949; nothing else was running), checked that the 60 newest light
 curves read cleanly (writes go through a .tmp file and an atomic rename, so no partial files), restarted both streams,
 and reran part 6 on 4,400 stars (everything downloaded since part 5).
+Part 6 rerun done (2,407 s, 4,400 stars): 3,836 ok, 541 window_outside_lc, 17 too_few, 4 no_room, 2 no_lc, 0 errors.
+Parts 0-6 cover 31,850 stars. DataLink after the restart: ~330-370 s per batch; TAP answered 503 (overloaded) at 23:22.
