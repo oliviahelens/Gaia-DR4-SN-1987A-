@@ -236,3 +236,11 @@ Added `t02_gaia` / `t98_gaia` columns to `data/sample_main.csv` for the 2σ shad
 - The second stream restarts only once batches succeed again.
 - 11:06–12:55 UTC: the single stream with cooldown got 0 of 2 batches, every attempt a DataLink 500. I've switched to src/datalink_probe.sh: one single-star request every 30 min, run as bounded background chunks, stopping at the first success. Both streams restart when it succeeds.
 - DataLink came back at 22:24 UTC (the probe got a 200), about 12 h after the outage began. Stream A restarted at 22:24, with its first batch of 25 in 68.5 s (2.7 s per star, faster than before). Stream B restarted after that.
+
+### Dec 21: null run in parts while the download continues
+The download is network-bound and leaves 3 of 4 cores idle, so the blind wrong-date null now runs in parts on stars
+already on disk (`src/null_parts.py`). Each star's random wrong dates are seeded by its own source_id, so the parts
+merge into exactly what one full run would give. Part 0 is the Dec 20 partial run (4,595 stars; the null code has not
+changed since Dec 12); part 1 is the next 9,030 stars, run on 2 workers at low priority. The download itself slowed
+again overnight (to ~170-290 s per 25-star batch per stream around 01:00 UTC, ~130-160 s by 04:00) with only
+occasional connection resets that recovered on the first retry.
