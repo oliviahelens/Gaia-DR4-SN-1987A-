@@ -261,3 +261,5 @@ transits), 0 errors. Parts 0-3 cover 20,650 stars. DataLink: a 2-minute burst of
 streams rode out on retry, then fast (~60-90 s per batch) until ~13:00, ~190-200 s after.
 Part 4 done (1,879 s, 3,150 stars): 2,807 ok, 333 window_outside_lc, 8 too_few, 2 no_room, 0 errors. Parts 0-4 cover
 23,800 stars.
+Part 5 done (2,105 s, 3,650 stars): 3,176 ok, 460 window_outside_lc, 10 too_few, 3 no_room, 1 no_lc (zero good
+transits), 0 errors. Parts 0-5 cover 27,450 stars. DataLink steady at ~150-220 s per batch since 17:00 UTC, no errors.
