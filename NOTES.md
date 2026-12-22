@@ -277,3 +277,7 @@ Part 7 done (1,417 s, 2,525 stars, started 07:00 UTC Dec 22): 2,153 ok, 325 wind
 window first: these stars' 1-sigma windows are ~1.2 yr wide, which with the 180 d buffer leaves no place for a wrong-date
 window of the same width inside the light curve. They cannot be calibrated, so they are not searched (by design).
 DataLink on Dec 22: ~550-720 s per batch per stream, with a proxy disconnect every few batches (recovers on retry).
+Part 8 done (1,690 s, 3,000 stars, started 17:02 UTC Dec 22): 2,233 ok, 411 window_outside_lc, 343 no_room, 10 too_few,
+3 no_lc, 0 errors. Parts 0-8 cover 37,375 stars. no_room is now 11% as windows keep widening down the queue (see part 7).
+DataLink Dec 22 afternoon: ~380-560 s per batch, plus a rough patch 15:07-15:30 UTC when up to four attempts in a row
+failed on proxy disconnects; both streams got through on later attempts, no batch given up.
