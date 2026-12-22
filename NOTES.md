@@ -281,3 +281,9 @@ Part 8 done (1,690 s, 3,000 stars, started 17:02 UTC Dec 22): 2,233 ok, 411 wind
 3 no_lc, 0 errors. Parts 0-8 cover 37,375 stars. no_room is now 11% as windows keep widening down the queue (see part 7).
 DataLink Dec 22 afternoon: ~380-560 s per batch, plus a rough patch 15:07-15:30 UTC when up to four attempts in a row
 failed on proxy disconnects; both streams got through on later attempts, no batch given up.
+
+### Dec 22 ~21:44 UTC: second container restart
+Same recovery as Dec 21: no process survived; removed 50 stale claim files; the 60 newest light curves read cleanly;
+no .tmp files. 38,750 light curves on disk, 4,182 left. Both streams restarted at 21:44. No null part was running.
+Just before the restart both streams were failing on proxy disconnects (21:39-21:43), which may have been the
+container's network going down rather than ESA.
