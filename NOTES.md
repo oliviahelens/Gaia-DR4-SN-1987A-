@@ -272,3 +272,8 @@ curves read cleanly (writes go through a .tmp file and an atomic rename, so no p
 and reran part 6 on 4,400 stars (everything downloaded since part 5).
 Part 6 rerun done (2,407 s, 4,400 stars): 3,836 ok, 541 window_outside_lc, 17 too_few, 4 no_room, 2 no_lc, 0 errors.
 Parts 0-6 cover 31,850 stars. DataLink after the restart: ~330-370 s per batch; TAP answered 503 (overloaded) at 23:22.
+Part 7 done (1,417 s, 2,525 stars, started 07:00 UTC Dec 22): 2,153 ok, 325 window_outside_lc, 40 no_room, 5 too_few,
+2 no_lc, 0 errors. Parts 0-7 cover 34,375 stars. no_room jumps from ~0.1% to 1.6% because the queue is sorted narrowest
+window first: these stars' 1-sigma windows are ~1.2 yr wide, which with the 180 d buffer leaves no place for a wrong-date
+window of the same width inside the light curve. They cannot be calibrated, so they are not searched (by design).
+DataLink on Dec 22: ~550-720 s per batch per stream, with a proxy disconnect every few batches (recovers on retry).
