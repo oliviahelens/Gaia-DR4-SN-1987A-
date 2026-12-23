@@ -379,3 +379,18 @@ Prepared, tested on the provisional null in a scratch folder (nothing written to
 - src/score.py real: real-date statistics normalised by the star's K wrong windows (as for injections); per kind the
   excess, the star-weighted tail probability p in the leave-out null and FAP = 1 - exp(-p N); stars ranked by their
   smallest p over kinds. Tested only on a WRONG-date window (window 7 of each star): 0 above threshold, best FAP 0.39.
+
+## 2026-12-23 13:00-13:30 UTC: final null and frozen threshold (DataLink still down)
+- DataLink 500 at every probe since 06:35 UTC (last 13:15). 932 light curves are still missing.
+- They cannot change the search. All 932 have arrival windows 724-870 d wide. No star wider than 600 d has a
+  scorable leave-out window (0 of 1,206 in parts 0-10). Geometry: a w > 720 d window plus 180 d buffers takes over
+  half of the ~2,005 d span, so two wrong windows w + 180 d apart cannot both fit.
+- Check: null part 11 on the 50 remaining on-disk stars (widths 720-724 d). 11 got a null; none has room.
+- Merged null (data/null.npz): 35,183 stars with a null, 42,000 summary rows. data/null_loo.npz recomputed
+  (--check 300 passed); parts 0-10 identical to the provisional leave-out null.
+- evaluate.py (data/eval.json): same choice as provisional. step hybrid/step_w 0.090, flare hybrid/flare_w 0.037,
+  dip pooled/dip_w 0.052, period locscale/period_w 0.015 (tune recovery), FA_cv 0.3/0.1/0.4/0.3.
+- oos_check.py (data/oos.log): zero tests above threshold: step 0, flare 1, dip 0, period 0 of 7,170.
+- FROZEN 13:27:25 UTC: results/threshold.json (git 0fede90), results/search_sample.txt. Search sample 26,665
+  stars; 8,518 stars with a null dropped for no room. No real-date statistic has been computed yet.
+- If the 932 arrive later they are downloaded for completeness only; they are not searchable.
