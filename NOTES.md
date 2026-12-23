@@ -290,3 +290,6 @@ container's network going down rather than ESA.
 Part 9 done (1,557 s, 2,775 stars, started 00:35 UTC Dec 23): 1,755 ok, 569 no_room, 440 window_outside_lc, 10 too_few,
 1 no_lc, 0 errors. Parts 0-9 cover 40,150 stars. no_room is now 21%. DataLink: ~240-280 s per batch 22:00-23:10 UTC,
 back to ~600-670 s by midnight.
+Part 10 done (934 s, 1,800 stars, started 06:23 UTC Dec 23): 847 ok, 548 no_room, 399 window_outside_lc, 5 too_few,
+1 no_lc, 0 errors. Parts 0-10 cover 41,950 stars. no_room is now 30% and only 47% of this part is searchable: the tail
+of the queue (widest windows) adds few searchable stars.
