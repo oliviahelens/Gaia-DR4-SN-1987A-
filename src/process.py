@@ -127,5 +127,7 @@ if __name__ == "__main__":
         with ProcessPoolExecutor(nw) as ex:
             for i, w in enumerate(ex.map(_unblind_wrap, [(r, cfg) for r in rows], chunksize=8)):
                 res.append(w)
+                if i % 1000 == 0:
+                    print("%d/%d %.0f s" % (i, len(rows), time.time() - t0), flush=True)
         pd.DataFrame(res).to_csv(out, index=False)
     print("done %.0f s" % (time.time() - t0))

@@ -70,7 +70,7 @@ def common_mode(sid, ra, dec, times, sample, radius=1.0, max_stars=60):
                 frac_beyond_3=float(np.mean(np.abs(vals) > 3)) if len(vals) else np.nan)
 
 
-def figure(c, row, out, title, info=None, angles=None):
+def figure(c, row, out, title, info=None, angles=None, t0=None):
     plt.rcParams.update({"font.size": 9, "axes.edgecolor": INK2, "xtick.color": INK2, "ytick.color": INK2,
                          "text.color": INK, "axes.labelcolor": INK2})
     fig = plt.figure(figsize=(10, 7.2))
@@ -83,12 +83,14 @@ def figure(c, row, out, title, info=None, angles=None):
     ax.axvspan(*gaia_to_year([q[1], q[2]]), color=ORANGE, alpha=0.22, lw=0, label="arrival, 1 sigma")
     ax.errorbar(y, 100 * c["f"], yerr=100 * c["e"] if c["e"] is not None else None, fmt="o", ms=3.5,
                 color=BLUE, ecolor="#9cc3ef", elinewidth=0.8, lw=0, label="G, per transit")
+    if t0 is not None and np.isfinite(t0):
+        ax.axvline(float(gaia_to_year(t0)), color=INK2, lw=0.8, ls="--", label="best onset")
     ax.set_ylabel("G flux change (%)")
     ax.grid(True, color=GRID, lw=0.6); ax.set_axisbelow(True)
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
-    ax.legend(frameon=False, fontsize=8, loc="upper left", ncol=3, labelcolor=INK2)
-    ax.set_title(title, loc="left", fontsize=10, color=INK)
+    ax.legend(frameon=False, fontsize=8, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=4, labelcolor=INK2)
+    ax.set_title(title, loc="left", fontsize=10, color=INK, pad=24)
     # BP / RP
     ax2 = fig.add_subplot(gs[1, :], sharex=ax)
     for band, col in (("bp", BLUE), ("rp", ORANGE)):
