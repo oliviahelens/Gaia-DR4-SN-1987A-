@@ -293,3 +293,18 @@ back to ~600-670 s by midnight.
 Part 10 done (934 s, 1,800 stars, started 06:23 UTC Dec 23): 847 ok, 548 no_room, 399 window_outside_lc, 5 too_few,
 1 no_lc, 0 errors. Parts 0-10 cover 41,950 stars. no_room is now 30% and only 47% of this part is searchable: the tail
 of the queue (widest windows) adds few searchable stars.
+
+### Dec 23 ~06:35 UTC: DataLink failing again
+From 06:35 UTC every DataLink request returns HTTP 500 ("IllegalStateException: getOutputStream() has already been
+called"), the same server-side fault as the Dec 20 outage; a single-star probe at 07:47 also got 500. Each stream gave
+up one batch and cooled down. 932 of 42,902 light curves are still missing (these are the widest-window stars at the end
+of the queue; from parts 8-10 most of them will be no_room). Stream A was not restarted, to keep load down; stream B
+keeps retrying with backoff, and a single-star probe runs every 15 min (data/datalink_probe.log).
+
+### Injection plan and tune run (started 07:50 UTC Dec 23, while DataLink is down)
+Merged parts 0-10 provisionally into data/null_prov.npz (35,172 stars with a null; 41,950 summary rows). Planned the
+injections from that: 600 per kind (step, flare, dip, period) = 2,400, half tune and half hidden per kind, seed 20261212,
+2,325 distinct host stars drawn from the 35,172 null-stage 'ok' stars (data/injections.csv). Drawing hosts before the last
+~930 stars arrive changes nothing in the method: each injection uses only its host's own light curve and wrong-date
+windows. The hidden half stays unrun until results/threshold.json exists (inject_run.py refuses otherwise).
+Started the tune half (1,200 injections, 4 workers).
