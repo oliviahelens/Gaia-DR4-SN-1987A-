@@ -371,3 +371,11 @@ dip 0, period 0, of 7,170, against 0.067 expected each. The one flare exceedance
 rates will be quoted from this check with their uncertainty.
 These are provisional: the choice is redone on the final null once the last ~930 light curves arrive.
 DataLink still returns 500 (probe every 15 min since 07:47 UTC).
+Prepared, tested on the provisional null in a scratch folder (nothing written to results/):
+- src/freeze.py: writes results/threshold.json (per kind: method, family, full calibration; git commit, UTC time,
+  sha256 of null, leave-out null, eval and sample list) and results/search_sample.txt; refuses to overwrite.
+- src/score.py inj: scores injections in their own kind's frozen family (tune check reproduces evaluate's recovery
+  exactly: step 0.090, flare 0.037, dip 0.052, period 0.015).
+- src/score.py real: real-date statistics normalised by the star's K wrong windows (as for injections); per kind the
+  excess, the star-weighted tail probability p in the leave-out null and FAP = 1 - exp(-p N); stars ranked by their
+  smallest p over kinds. Tested only on a WRONG-date window (window 7 of each star): 0 above threshold, best FAP 0.39.
