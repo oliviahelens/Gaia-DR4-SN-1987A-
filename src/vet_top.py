@@ -72,6 +72,13 @@ def vet_star(rank, srow, samp, bulk, stats, sample_all, out_dir):
                    nearest_dG=float(nb.loc[nb.sep.idxmin(), "phot_g_mean_mag"] - row.phot_g_mean_mag) if len(nb) else np.nan)
     except Exception as ex:
         out["nbrs_error"] = str(ex)[:80]
+    # colour at the driving transits: BP and RP of the same transit rows (aligned with t by lc.clean)
+    for band, ff in (("g", f + 1), ("bp", c.get("bp_f")), ("rp", c.get("rp_f"))):
+        if ff is None or not len(d):
+            out["drv_" + band] = np.nan
+            continue
+        ff = np.asarray(ff, float)
+        out["drv_" + band] = float(np.nanmedian(ff[d] / np.nanmedian(ff) - 1))
     tc = t0 if kind != "period" else 0.5 * (lo + hi)
     for band, (bt, bf) in (("g", (t, f + 1)), ("bp", (c.get("bp_t"), c.get("bp_f"))), ("rp", (c.get("rp_t"), c.get("rp_f")))):
         v, ve = VC.band_step(bt, bf, tc)
@@ -105,8 +112,9 @@ def vet_star(rank, srow, samp, bulk, stats, sample_all, out_dir):
         "best: %s   p %.2g   FAP %.2g" % (kind, out["best_p"], out["best_fap"]),
         "onset %.2f   window %.2f-%.2f" % (out["t0_year"], out["win_lo_year"], out["win_hi_year"]),
         "DR4 flag %s   class %s" % (out.get("phot_variable_flag"), out.get("vari_class")),
-        "G/BP/RP change %+.2f/%+.2f/%+.2f %%" % tuple(100 * np.array([out["chg_g"], out["chg_bp"], out["chg_rp"]])),
-        "nbrs <10\" %s, brighter <20\" %s" % (out.get("n_nb_10"), out.get("n_brighter_20")),
+        "drivers G/BP/RP %+.1f/%+.1f/%+.1f %%" % tuple(100 * np.array([out["drv_g"], out["drv_bp"], out["drv_rp"]])),
+        "drivers |r| %.1f; same angle, outside %.1f" % (out.get("driver_absr_mean", np.nan), out.get("same_angle_absr_mean", np.nan)),
+        "nearest source %.2f\" (dG %+.2f), multi-peak %s%%" % (out.get("nearest_sep", np.nan), out.get("nearest_dG", np.nan), out.get("ipd_frac_multi_peak")),
         "scan dchi2/transit %.2f" % out.get("scan_dchi2_per_transit", np.nan),
         "nearby stars at driver times: median r %.2f" % out.get("cm_median", np.nan)])
     title = "Rank %d: Gaia DR4 %d (%s)" % (rank, sid, kind)

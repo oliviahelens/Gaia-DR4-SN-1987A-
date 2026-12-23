@@ -101,6 +101,18 @@ def figure(c, row, out, title, info=None, angles=None, t0=None):
                 ax2.plot(gaia_to_year(bt[ok]), 100 * (bf[ok] / np.median(bf[ok]) - 1), "o", ms=3, color=col,
                          label=band.upper())
     ax2.axvspan(*gaia_to_year([q[1], q[2]]), color=ORANGE, alpha=0.22, lw=0)
+    # robust limits: faint BP/RP fluxes can be near zero, so a few transits run to thousands of per cent
+    vals = [100 * (np.asarray(c[b + "_f"], float) / np.nanmedian(np.asarray(c[b + "_f"], float)) - 1)
+            for b in ("bp", "rp") if c.get(b + "_f") is not None]
+    vals = np.concatenate(vals) if vals else np.array([])
+    vals = vals[np.isfinite(vals)]
+    if len(vals) > 10:
+        md = np.median(vals); lim = 8 * 1.4826 * np.median(np.abs(vals - md)) + 2
+        ax2.set_ylim(md - lim, md + lim)
+        n_off = int(np.sum(np.abs(vals - md) > lim))
+        if n_off:
+            ax2.text(0.99, 0.95, "%d transit%s off scale" % (n_off, "s" if n_off > 1 else ""), ha="right",
+                     va="top", fontsize=7, color=INK2, transform=ax2.transAxes)
     ax2.set_ylabel("BP/RP change (%)"); ax2.set_xlabel("year")
     ax2.grid(True, color=GRID, lw=0.6)
     for sp in ("top", "right"):

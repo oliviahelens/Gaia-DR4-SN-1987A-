@@ -401,3 +401,35 @@ Prepared, tested on the provisional null in a scratch folder (nothing written to
 - score.py inj (results/inj_hidden_scored.csv): detected step 0.083, flare 0.042, dip 0.047, period 0.005
   (tune: 0.090, 0.037, 0.052, 0.015). figs/efficiency_hidden.png and _table.md.
 - Next: unblind the 26,665 searched stars.
+
+## 2026-12-23 13:51-16:30 UTC: unblinding, vetting, report
+- process.py unblind on results/search_sample.txt (26,665 stars, all status ok): 6,128 s with 4 workers.
+  The first attempt was stopped after ~15 min and restarted with progress output, because it could have hit the
+  1-hour cap on foreground-moved commands with no output written. No results were read from it.
+- score.py real -> results/real_scored.csv.gz. Above threshold: 1 star (4614848355605277440, flare; FAP 0.18 for
+  flare; ~0.5 over the four kinds). Counts below p: step 209/30/1 at 1e-2/1e-3/1e-4, flare 247/22/6, dip 292/22/0,
+  period 11/2/0; chance 267/27/2.7. Real dates behave like wrong dates for step, flare and dip.
+- Found after unblinding (not changed; reported in README): the period test is conservative at the real dates.
+  - Raw period_w S has the same distribution at real dates, zero tests and wrong windows (99%: 91/93/94).
+  - The locscale Z differs because of how each window is scaled. The real window uses the star's full 200-window
+    null. Leave-out null windows and zero tests use fewer, clustered windows (median 75 admissible; zero tests also
+    exclude the real window). Their scale is tiny more often (s < 0.05 for 24% of zero tests vs 6% of real-date
+    stars), which fattens the null tail.
+  - Hybrid (floored scale) and pooled are not affected: real, zero and null Z quantiles agree for step, flare, dip.
+  - Consequence: the period test can't give false alarms, but it is less sensitive at the real dates than the
+    injections (0.5%) indicate.
+- Position check (scratch): the window centre's distance from the light-curve edges has the same distribution for
+  real and wrong windows (median 0.28 of the span), so position is not the cause.
+- src/vet_top.py on the 10 best (figs/candidates/, top_vetting.csv).
+  - Ranks 1-7 and 10 have a Gaia source 0.2-0.72" away (dG 0.0-1.0) and multi-peak IPD in 21-80% of transits.
+    Their G jumps of 41-96% (about the companion's flux) occur at fixed scan-angle ranges inside and outside the
+    window, with BP/RP flat: blend/scan-angle artefacts.
+  - Rank 8: 1.6% step on a 0.68" pair.
+  - Rank 9: the only isolated star (G 19.4, 36 pc, NON_VARIABLE); a noise-level 'dip', FAP 0.96.
+  - Added a colour check at the driving transits (BP/RP of the same rows). band_step (365-d medians) is the wrong
+    check for flares.
+  - The BP/RP panel now uses MAD-based limits, because faint red stars have BP near zero flux.
+- Tail composition: multi-peak > 10% in 9 of the top 10, 41 of the top 100, 1.7% of all searched stars.
+- No-signal-test rate scaled to the search: flare 1/7,170 -> ~3.7 (95% 0.1-21); others 0 -> < 11.1 (95%).
+- README: verdict, funnel, method as run, hidden-half efficiency, top 5 with figures.
+- DataLink still 500 (probe every 15 min). The 932 missing light curves are not searchable (windows > 720 d).
