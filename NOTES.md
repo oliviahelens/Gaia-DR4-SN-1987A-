@@ -346,3 +346,28 @@ the real-date window is outside that set. To check that this does not understate
 zero-amplitude 'injections' run the real-date test at random wrong dates exactly as at the real date
 (inject_run.py plan_zero, seed 19870223; data/inj_zero.csv). The tail of their Z, for the chosen
 methods, will be compared with the in-sample null.
+Result (3,593 s; 7,362 of 10,000 scorable): the in-sample null badly UNDERSTATES false alarms. For the choice above,
+zero tests exceed the in-sample 1% level 4.5-10% of the time and the 0.1% level 0.3-1.2%; at the frozen-style
+threshold, 2 of 7,362 exceeded for flare_r and 2 for period_w, against 0.05 expected: ~10 false alarms per family
+in the real search instead of 0.25. Cause: an in-sample window belongs to the set that sets its own m and s and
+overlaps many of its members, so its own excursions are partly absorbed; at the real date the window is kept out.
+Nothing at a real date had been looked at; this is exactly what the check was for.
+
+Fix (src/null_loo.py, calibrate.null_Z): score every null window like the real date, with the median and robust
+scale of the star's wrong windows that do not overlap it within the 180 d buffer, and weight each star's scorable
+windows as one star in the threshold quantile. Window positions are regenerated exactly (300/300 checked stars
+match the stored null). Check against the zero tests on the same stars: at the leave-out null's 1% level the zero
+tests exceed 0.8-1.1% (hybrid/locscale, all families), at 0.1% 0.6-1.4% (4-10 events), at 0.01% 0-2 events: it
+matches within counting noise, while the in-sample levels were 2-4x too low in Z.
+- 8,507 of 35,172 stars (24%) have no wrong window that avoids another by width + buffer (room 275 d vs width
+  476 d, medians). Their false-alarm rate cannot be measured this way, so they are NOT searched. Searchable from
+  parts 0-10: 26,665. Tune injections on dropped hosts are ignored (903 of 1,200 remain, 850 scorable).
+
+evaluate.py on the leave-out null (n_search 26,665), pre-declared rule:
+step -> hybrid/step_w (tune rec 0.090, FA_cv 0.3), flare -> hybrid/flare_w (0.037, 0.1),
+dip -> pooled/dip_w (0.052, 0.4), period -> locscale/period_w (0.015, 0.3). Thresholds are higher than before
+(hybrid Z ~120), so recovery is lower again. Zero tests above these thresholds (oos_check.py): step 0, flare 1,
+dip 0, period 0, of 7,170, against 0.067 expected each. The one flare exceedance (Poisson p ~ 6%) is noted; FA
+rates will be quoted from this check with their uncertainty.
+These are provisional: the choice is redone on the final null once the last ~930 light curves arrive.
+DataLink still returns 500 (probe every 15 min since 07:47 UTC).

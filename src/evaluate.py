@@ -6,7 +6,10 @@ For every calibration method (calibrate.METHODS) and every family (search.FAMILI
 red-noise-aware '_r' version of each signal kind):
   * FA_cv : cross-validated false alarms, thresholds fit on a random half of the stars, applied to one random
             wrong window per star in the other half, scaled to n_search (nominal: EXPECTED_FA = 0.25);
+            all on the leave-out null (<null>_loo.npz from null_loo.py), which matches the real-date geometry;
   * rec   : fraction of tune injections of that kind whose excess in that family is > 0.
+Only stars with at least one wrong window scorable out of sample are searchable (the rest have less room than
+window width + buffer and cannot be calibrated); tune injections on other hosts are ignored.
 Pre-declared rule: for each kind, keep the (method, family) with the highest tune recovery among those with
 FA_cv <= 2 x nominal; ties go to the simpler method (order of calibrate.METHODS) and to '_w'.
 """
@@ -20,16 +23,24 @@ import search as S
 FAM = list(S.FAMILIES)
 
 
-def cv_false_alarms(null, n_win, method, n_search, rng, reps=20):
+def _sub(loo, idx):
+    return {k: v[idx] for k, v in loo.items()}
+
+
+def cv_false_alarms(null, n_win, method, n_search, rng, loo, reps=20):
+    """Thresholds fit on a random half of the stars (leave-out null); false alarms counted on one random scorable
+    wrong window per star of the other half, scaled to n_search."""
     N = null.shape[0]
     fa = np.zeros(len(FAM))
     for _ in range(reps):
         p = rng.permutation(N); a, b = p[: N // 2], p[N // 2:]
-        cal = C.fit(null[a], n_win[a], n_search, method)
-        exc = C.null_excess(null[b], n_win[b], cal)
-        j = rng.integers(0, null.shape[1], len(b))
+        cal = C.fit(null[a], n_win[a], n_search, method, loo=_sub(loo, a))
+        exc = C.null_excess(null[b], n_win[b], cal, loo=_sub(loo, b))
+        ok = np.isfinite(exc[:, :, 0])
+        j = np.argmax(rng.random(ok.shape) * ok, axis=1)
         e1 = exc[np.arange(len(b)), j, :]
-        fa += (e1 > 0).sum(0) / len(b) * n_search
+        has = ok.any(1)
+        fa += (e1[has] > 0).sum(0) / has.sum() * n_search
     return fa / reps
 
 
@@ -41,13 +52,13 @@ def excess_table(inj, cal):
     return inj
 
 
-def compare(null, n_win, inj, n_search, seed=7):
+def compare(null, n_win, inj, n_search, loo, seed=7):
     rng = np.random.default_rng(seed)
     rows = []
     for meth in C.METHODS:
-        cal = C.fit(null, n_win, n_search, meth)
+        cal = C.fit(null, n_win, n_search, meth, loo=loo)
         r = excess_table(inj, cal)
-        fa = cv_false_alarms(null, n_win, meth, n_search, rng)
+        fa = cv_false_alarms(null, n_win, meth, n_search, rng, loo)
         for k, f in enumerate(FAM):
             kind = f.rsplit("_", 1)[0]
             rr = r[r.kind == kind]
@@ -70,16 +81,31 @@ def choose(tab, expected_fa=0.25):
     return out
 
 
+def load(null_path):
+    """Null restricted to the searchable stars (some wrong window scorable out of sample) + its leave-out params."""
+    z = np.load(null_path, allow_pickle=True)
+    zl = np.load(null_path.replace(".npz", "_loo.npz"))
+    assert np.array_equal(zl["source_id"], z["source_id"]), "loo file does not match the null"
+    keep = (zl["cnt"] > 0).any(1)
+    loo = dict(m_loo=zl["m_loo"][keep].astype(float), s_loo=zl["s_loo"][keep].astype(float), cnt=zl["cnt"][keep])
+    return z["source_id"][keep], z["null"][keep].astype(float), z["n_win"][keep], loo, int((~keep).sum())
+
+
 if __name__ == "__main__":
-    z = np.load(sys.argv[1], allow_pickle=True)
-    null, n_win = z["null"].astype(float), z["n_win"]
+    sid, null, n_win, loo, n_drop = load(sys.argv[1])
     inj = pd.read_csv(sys.argv[2])
     assert set(inj["set"]) == {"tune"}, "evaluate.py is for tune injections only"
+    n_all = len(inj)
+    inj = inj[inj.source_id.isin(sid)]
     n_search = int(sys.argv[3]) if len(sys.argv) > 3 else null.shape[0]
-    tab = compare(null, n_win, inj, n_search)
+    print("searchable stars %d (%d dropped: no out-of-sample wrong window); n_search %d; tune injections on "
+          "searchable hosts %d of %d (%d scorable)" % (len(sid), n_drop, n_search, len(inj), n_all,
+                                                       (inj.status == "ok").sum()))
+    tab = compare(null, n_win, inj, n_search, loo)
     pd.set_option("display.width", 250)
-    print(tab.pivot(index="family", columns="method", values=["FA_cv", "rec"]).round(2).to_string())
+    print(tab.pivot(index="family", columns="method", values=["FA_cv", "rec"]).round(3).to_string())
     ch = choose(tab)
     print(json.dumps(ch, indent=1))
     if len(sys.argv) > 4:
-        json.dump(dict(choice=ch, table=tab.to_dict("records"), n_search=n_search), open(sys.argv[4], "w"), indent=1)
+        json.dump(dict(choice=ch, table=tab.to_dict("records"), n_search=n_search, n_searchable=int(len(sid)),
+                       n_dropped_no_room=n_drop), open(sys.argv[4], "w"), indent=1)

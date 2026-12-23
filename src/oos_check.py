@@ -1,13 +1,14 @@
 """Out-of-sample check of the false-alarm rate with zero-amplitude 'injections'.
 
-  python3 src/oos_check.py null.npz eval.json zero.csv n_search [out.csv]
+  python3 src/oos_check.py null.npz eval.json zero.csv [out.csv]
 
-The wrong-date null is scored in-sample: each null window is one of the K windows that set its star's m and s.
-At the real date the tested window is outside that set (kept away by the buffer). Zero-amplitude injections
-(inject_run.py plan_zero / run --set zero) reproduce the real-date geometry at random wrong dates. For each kind's
-chosen (method, family) this compares, on the same host stars, the fraction of windows above several levels of
-the in-sample null (1e-2, 1e-3, 1e-4 and the frozen threshold): a ratio well above 1 would mean the null
-understates the false-alarm rate.
+Zero-amplitude injections (inject_run.py plan_zero / run --set zero) run the real-date test at random wrong dates in
+exactly the real-date geometry: the tested window is kept out of the star's own wrong windows by the buffer. For
+each kind's chosen (method, family), on the searchable stars, this compares the fraction of zero tests above
+several levels of the null:
+  * leave-out null (what the threshold is fit on; null_loo.py): should match (ratio ~ 1);
+  * in-sample null (each window scored with the m, s of all K windows, itself included): understates;
+and counts the zero tests above the frozen-style threshold (expected: len(zero) * 0.25 / n_search).
 """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
@@ -15,47 +16,45 @@ import numpy as np
 import pandas as pd
 import calibrate as C
 import search as S
+import evaluate as E
 
 FAM = list(S.FAMILIES)
 
 if __name__ == "__main__":
-    z = np.load(sys.argv[1], allow_pickle=True)
-    null, n_win, sid = z["null"].astype(float), z["n_win"], z["source_id"]
-    ch = json.load(open(sys.argv[2]))["choice"]
+    sid, null, n_win, loo, n_drop = E.load(sys.argv[1])
+    ch = json.load(open(sys.argv[2]))
+    n_search = ch["n_search"]
     zero = pd.read_csv(sys.argv[3])
-    n_search = int(sys.argv[4])
-    print("zero-amplitude tests: %d, scorable %d" % (len(zero), (zero.status == "ok").sum()))
-    zero = zero[zero.status == "ok"]
-    pos = pd.Series(np.arange(len(sid)), index=sid)
-    hosts = pos.loc[zero.source_id].values
-    m_all, s_all = C.star_params(null)
+    zero = zero[(zero.status == "ok") & zero.source_id.isin(sid)]
+    print("zero-amplitude tests on searchable hosts, scorable: %d; expected above threshold per family: %.3f"
+          % (len(zero), len(zero) * 0.25 / n_search))
+    m_in, s_in = C.star_params(null)
     rows = []
-    for kind, c in ch.items():
+    for kind, c in ch["choice"].items():
         if c is None:
             continue
-        k = FAM.index(c["family"])
-        cal = C.fit(null, n_win, n_search, c["method"])
+        k, f, meth = FAM.index(c["family"]), c["family"], c["method"]
+        cal = C.fit(null, n_win, n_search, meth, loo=loo)
         fl = None if cal["floor"] is None else cal["floor"][k]
-        Zin = C.to_Z(null[:, :, k], m_all[:, None, k], s_all[:, None, k], c["method"], fl)
-        Zin_h = Zin[hosts]                                    # same host stars, with multiplicity
-        f = c["family"]
-        Zout = C.to_Z(zero[f + "_S"].values, zero[f + "_m"].values, zero[f + "_s"].values, c["method"], fl)
-        thr = C.threshold_for(cal, k, zero["n_in_window"].values)
-        for lev in (1e-2, 1e-3, 1e-4):
-            if c["method"] == "pooled":
-                continue
-            L = np.quantile(Zin_h, 1 - lev)
-            pin = float(np.mean(Zin_h > L)); pout = float(np.mean(Zout > L))
-            rows.append(dict(kind=kind, method=c["method"], family=f, level="in-sample %.0e" % lev, Z=float(L),
-                             frac_in=pin, frac_out=pout, n_out=int(np.sum(Zout > L)),
-                             ratio=pout / pin if pin > 0 else np.nan))
-        thr_in = C.threshold_for(cal, k, n_win[hosts])
-        pin = float(np.mean(Zin_h > thr_in))
-        rows.append(dict(kind=kind, method=c["method"], family=f, level="threshold", Z=float(np.median(thr)),
-                         frac_in=pin, frac_out=float(np.mean(Zout > thr)), n_out=int(np.sum(Zout > thr)),
-                         ratio=np.nan))
+        Zo = C.to_Z(zero[f + "_S"].values, zero[f + "_m"].values, zero[f + "_s"].values, meth, fl)
+        Zl = C.null_Z(null[:, :, k:k + 1], meth, None if fl is None else np.array([fl]),
+                      {kk: (v[:, :, k:k + 1] if v.ndim == 3 else v) for kk, v in loo.items()})[:, :, 0]
+        W = C.star_weights(Zl)
+        Zi = C.to_Z(null[:, :, k], m_in[:, None, k], s_in[:, None, k], meth, fl).ravel()
+        if meth != "pooled":
+            for lev in (1e-2, 1e-3, 1e-4):
+                Ll = C._quantile_thr(Zl.ravel(), lev, W.ravel())[0]
+                Li = np.quantile(Zi, 1 - lev)
+                rows.append(dict(kind=kind, method=meth, family=f, level="%.0e" % lev,
+                                 Z_leaveout=Ll, frac_zero_leaveout=np.mean(Zo > Ll), n_zero_leaveout=int(np.sum(Zo > Ll)),
+                                 Z_insample=Li, frac_zero_insample=np.mean(Zo > Li)))
+        ex = C.score(zero[f + "_S"].values, zero[f + "_m"].values, zero[f + "_s"].values,
+                     zero["n_in_window"].values, cal, k)[0]
+        rows.append(dict(kind=kind, method=meth, family=f, level="threshold (%.1e)" % cal["alpha"],
+                         Z_leaveout=float(np.median(C.threshold_for(cal, k, zero["n_in_window"].values))),
+                         frac_zero_leaveout=float(np.mean(ex > 0)), n_zero_leaveout=int(np.sum(ex > 0))))
     out = pd.DataFrame(rows)
-    pd.set_option("display.width", 200)
+    pd.set_option("display.width", 220)
     print(out.to_string(index=False, float_format=lambda x: "%.3g" % x))
-    if len(sys.argv) > 5:
-        out.to_csv(sys.argv[5], index=False)
+    if len(sys.argv) > 4:
+        out.to_csv(sys.argv[4], index=False)
