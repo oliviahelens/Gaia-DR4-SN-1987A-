@@ -394,3 +394,10 @@ Prepared, tested on the provisional null in a scratch folder (nothing written to
 - FROZEN 13:27:25 UTC: results/threshold.json (git 0fede90), results/search_sample.txt. Search sample 26,665
   stars; 8,518 stars with a null dropped for no room. No real-date statistic has been computed yet.
 - If the 932 arrive later they are downloaded for completeness only; they are not searchable.
+
+## 2026-12-23 13:35 UTC: hidden injections (after freeze)
+- inject_run.py run --set hidden: 1,200 injections, 439 s. 857 on searched hosts and scorable; 300 on hosts not in
+  the search sample; 43 no_room_null.
+- score.py inj (results/inj_hidden_scored.csv): detected step 0.083, flare 0.042, dip 0.047, period 0.005
+  (tune: 0.090, 0.037, 0.052, 0.015). figs/efficiency_hidden.png and _table.md.
+- Next: unblind the 26,665 searched stars.
