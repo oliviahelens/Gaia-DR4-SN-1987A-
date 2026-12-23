@@ -93,7 +93,6 @@ def run_one(args):
             out[kk + "_S"] = ws[kk]
             out[kk + "_m"] = float(m[0, j])
             out[kk + "_s"] = float(sr[0, j])
-            out[kk + "_max"] = float(null[0, :, j].max())
     except Exception as ex:
         out["status"] = "error " + str(ex)[:120]
     return out
