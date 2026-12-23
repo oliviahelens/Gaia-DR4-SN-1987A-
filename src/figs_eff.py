@@ -62,7 +62,8 @@ def plot(df, out):
         for (lab, sub), col in zip(g.groupby("dur", sort=False), (BLUE, ORANGE, AQUA)):
             xc = np.sqrt(sub.amp_lo * sub.amp_hi)
             ok = sub.n > 0
-            ax.errorbar(xc[ok], sub.rate[ok], yerr=[sub.rate[ok] - sub.lo[ok], sub.hi[ok] - sub.rate[ok]],
+            yerr = [np.clip(sub.rate[ok] - sub.lo[ok], 0, None), np.clip(sub.hi[ok] - sub.rate[ok], 0, None)]
+            ax.errorbar(xc[ok], sub.rate[ok], yerr=yerr,
                         color=col, lw=2, marker="o", ms=4, capsize=0, elinewidth=1,
                         label=None if kind == "step" else lab)
         ax.set_xscale("log")
@@ -84,7 +85,10 @@ def plot(df, out):
             piv = g.assign(cell=[("%.2f (%d/%d)" % (r, k, n)) if n else "-" for r, k, n in zip(g.rate, g.k, g.n)],
                            amp=["%.1e-%.1e" % (a, b) for a, b in zip(g.amp_lo, g.amp_hi)])
             fh.write("\n**%s**\n\n" % kind)
-            fh.write(piv.pivot(index="amp", columns="dur", values="cell").to_markdown() + "\n")
+            rows = piv.sort_values("amp_lo").amp.unique()
+            cols = [lab for _, _, lab in DUR_BINS[kind]]
+            fh.write(piv.pivot(index="amp", columns="dur", values="cell").reindex(index=rows, columns=cols)
+                     .to_markdown() + "\n")
     return t
 
 
