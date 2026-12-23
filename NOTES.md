@@ -308,3 +308,41 @@ injections from that: 600 per kind (step, flare, dip, period) = 2,400, half tune
 ~930 stars arrive changes nothing in the method: each injection uses only its host's own light curve and wrong-date
 windows. The hidden half stays unrun until results/threshold.json exists (inject_run.py refuses otherwise).
 Started the tune half (1,200 injections, 4 workers).
+Tune run done (422 s): 876 of 1,200 scorable; 324 (27%) 'no_room_null', where the host has no room for wrong-date
+windows once both the injection window and the real window are kept out (with the 180 d buffer). These are mostly
+wide-window hosts; at the real date those stars are still searched, so recovery is quoted on scorable injections.
+
+Provisional evaluate.py (null of parts 0-10, n_search 35,172), pre-declared rule:
+step -> hybrid/step_w (tune rec 0.147), flare -> hybrid/flare_r (0.045), dip -> locscale/dip_w (0.069),
+period -> hybrid/period_w (0.039). 'pooled' fails the FA_cv <= 0.5 cut in every family (2.0-4.1).
+Recovery is low, and binned by size it is still low for big signals: steps of 7.5-28% are found 71% of the time,
+dips of 17-47% deeper than 46 d 35%, flares with 32-99% peak 18%, periodicities of 4-9% 15%. Signals shorter than a
+few days are essentially never found: Gaia has a median of 5 transits inside a window.
+
+Why: the thresholds are huge (hybrid Z of 46-146; the 50th-largest of ~7M null windows). Two thirds of the stars
+behind the top of the null tail are DR4 VARIABLE-flagged (9,915 of the 35,172, mostly SOLARLIKE); without them the
+hybrid thresholds would drop ~3x. I did NOT drop variable stars to lower the threshold: a strong signal at the
+arrival date could itself make Gaia flag a star as variable, so that cut would remove exactly the stars we want.
+
+### Tried and rejected: 'maxloo' calibration (commits e4081cd, reverted in 9d587d4)
+Idea: scale each window by the star's own largest wrong-date excursion, Z = (S - m)/(max - m), so stars whose
+null holds occasional big excursions (variables) are put on the same footing as quiet ones. A first look with a
+naive leave-one-out (other windows of the star, overlapping or not) gave 2-3x the recovery at FA_cv ~0.4-0.6, but
+that is biased: wrong windows overlap each other when room is short, so an excursion in the held-out window also
+sits in its neighbours and inflates their maximum. At the real date no wrong window overlaps the tested one
+(buffer), so the fair null scores each window only against windows that do not overlap it within the buffer
+(null_loo.py, which regenerated the window positions exactly: 300/300 checked stars matched the stored null).
+- 8,507 stars (24%) have no such windows at all (room 275 d vs width 476 d, medians). They were split off as a
+  separate stratum on the original four methods, keeping the per-star alpha.
+- On the remaining 26,665 stars, maxloo recovers 0-3% of tune injections, because isolated one-off excursions in
+  otherwise quiet light curves dominate its null. The original methods win, with recovery as before.
+- In the wide-window stratum only 26 of 297 tune injections were scorable, too few to choose anything.
+Conclusion: the low sensitivity is set by how common isolated excursions are at random dates, not by the
+normalisation. Reverted to the single-stratum original; the pre-declared choice above stands.
+
+### Out-of-sample false-alarm check (zero-amplitude injections)
+The null scores wrong-date windows in-sample (each window belongs to the set that sets its star's m and s), while
+the real-date window is outside that set. To check that this does not understate false alarms, 10,000
+zero-amplitude 'injections' run the real-date test at random wrong dates exactly as at the real date
+(inject_run.py plan_zero, seed 19870223; data/inj_zero.csv). The tail of their Z, for the chosen
+methods, will be compared with the in-sample null.

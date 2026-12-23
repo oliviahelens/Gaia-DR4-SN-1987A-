@@ -1,7 +1,8 @@
 """Injection-recovery on real light curves at wrong dates.
 
   python3 src/inject_run.py plan  null_summary.csv sample.csv injections.csv [N_PER_KIND]
-  python3 src/inject_run.py run   injections.csv sample.csv out.csv --set tune|hidden [--mode hetero]
+  python3 src/inject_run.py run   injections.csv sample.csv out.csv --set tune|hidden|zero [--mode hetero]
+  python3 src/inject_run.py plan_zero null_summary.csv zero.csv [N]    # zero-amplitude out-of-sample FA check
 
 Each injection picks a host star that passed the null stage, a random wrong-date window of the host's real
 window width (never overlapping the real window), an onset uniform inside it, and a signal. The search is
@@ -56,6 +57,19 @@ def plan(null_summary, sample, n_per_kind=600, seed=20261212):
     return df
 
 
+def plan_zero(null_summary, n=10000, seed=19870223):
+    """Zero-amplitude 'injections': the real-date test run at random wrong dates exactly as at the real date (the
+    tested window is kept out of the star's own null by the buffer), to check the false-alarm rate out of sample."""
+    rng = np.random.default_rng(seed)
+    ok = pd.read_csv(null_summary)
+    ok = ok[ok.status == "ok"]
+    df = pd.DataFrame(dict(kind="none", source_id=rng.choice(ok.source_id.values, n, replace=True), amp=0.0,
+                           dur=np.nan, period=np.nan, phase=0.0, set="zero", u_window=rng.uniform(size=n),
+                           u_onset=rng.uniform(size=n), seed=rng.integers(1 << 30, size=n)))
+    df.insert(0, "inj_id", 100000 + np.arange(n))
+    return df
+
+
 def run_one(args):
     inj, srow, cfg = args
     out = dict(inj_id=int(inj["inj_id"]))
@@ -73,7 +87,8 @@ def run_one(args):
         frac = (inj["u_window"] - (cum[k - 1] if k else 0)) / (lens[k] / lens.sum())
         a = x + frac * (y - x); b = a + w
         t0 = a + inj["u_onset"] * w
-        g = S.inject(t, f, inj["kind"], inj["amp"], t0, inj["dur"], inj["period"], inj["phase"])
+        g = (np.array(f, float) if inj["kind"] == "none" else
+             S.inject(t, f, inj["kind"], inj["amp"], t0, inj["dur"], inj["period"], inj["phase"]))
         # the injected error bars stay those of the original light curve
         r = S.residuals(g, e, cfg["mode"])
         o = S.onset_series(t, r)
@@ -87,7 +102,8 @@ def run_one(args):
         m, sr = C.star_params(null)
         out.update(status="ok", win_lo=a, win_hi=b, t0=t0, n=len(t), sigma_rel=float(S.robust_sigma(f)),
                    n_in_window=ws["n_in_window"],
-                   n_affected=int(np.sum(np.abs(g - f) > 0.5 * abs(inj["amp"]))) if inj["kind"] != "period"
+                   n_affected=0 if inj["kind"] == "none" else
+                   int(np.sum(np.abs(g - f) > 0.5 * abs(inj["amp"]))) if inj["kind"] != "period"
                    else int(np.sum((t >= t0) & (t < t0 + inj["dur"]))))
         for j, kk in enumerate(S.FAMILIES):
             out[kk + "_S"] = ws[kk]
@@ -100,6 +116,10 @@ def run_one(args):
 
 if __name__ == "__main__":
     what = sys.argv[1]
+    if what == "plan_zero":
+        n = int(sys.argv[4]) if len(sys.argv) > 4 else 10000
+        plan_zero(sys.argv[2], n).to_csv(sys.argv[3], index=False)
+        sys.exit()
     if what == "plan":
         n = int(sys.argv[5]) if len(sys.argv) > 5 else 600
         df = plan(sys.argv[2], sys.argv[3], n)
