@@ -287,3 +287,6 @@ Same recovery as Dec 21: no process survived; removed 50 stale claim files; the 
 no .tmp files. 38,750 light curves on disk, 4,182 left. Both streams restarted at 21:44. No null part was running.
 Just before the restart both streams were failing on proxy disconnects (21:39-21:43), which may have been the
 container's network going down rather than ESA.
+Part 9 done (1,557 s, 2,775 stars, started 00:35 UTC Dec 23): 1,755 ok, 569 no_room, 440 window_outside_lc, 10 too_few,
+1 no_lc, 0 errors. Parts 0-9 cover 40,150 stars. no_room is now 21%. DataLink: ~240-280 s per batch 22:00-23:10 UTC,
+back to ~600-670 s by midnight.
